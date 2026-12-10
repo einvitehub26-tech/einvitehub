@@ -1,8 +1,8 @@
 import type { Env, EventContext, PagesFunction } from './functions/_lib/types';
 import { errorResponse } from './functions/_lib/http';
 import { onRequest as seoMiddleware } from './functions/_middleware';
-import { onRequestGet as robotsGet } from './functions/robots.txt';
-import { onRequestGet as sitemapGet } from './functions/sitemap.xml';
+import { onRequestGet as robotsGet } from './functions/robots';
+import { onRequestGet as sitemapGet } from './functions/sitemap';
 import { onRequestGet as publicBootstrapGet } from './functions/api/public/bootstrap';
 import { onRequestGet as publicDemosGet } from './functions/api/public/demos/index';
 import { onRequestGet as publicDemoBySlugGet } from './functions/api/public/demos/[slug]';
