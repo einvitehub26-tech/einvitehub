@@ -21,8 +21,7 @@ export function ScrollProgressBar() {
 }
 
 /**
- * Bi-directional scroll reveal: animates smoothly whenever the user scrolls
- * either down into or back up into a section (once: false).
+ * Single-pass scroll reveal: animates once when first scrolled into view.
  */
 export function Reveal({
   children,
@@ -43,7 +42,7 @@ export function Reveal({
     <motion.div
       initial={{ opacity: 0, y, x, scale }}
       whileInView={{ opacity: 1, y: 0, x: 0, scale: 1 }}
-      viewport={{ once: false, amount: 0.08 }}
+      viewport={{ once: true, amount: 0.08 }}
       transition={{ duration: 0.62, delay, ease: EDITORIAL_EASE }}
       className={className}
     >
@@ -65,7 +64,7 @@ export function RevealStagger({
     <motion.div
       initial="hidden"
       whileInView="visible"
-      viewport={{ once: false, amount: 0.06 }}
+      viewport={{ once: true, amount: 0.06 }}
       variants={{
         hidden: {},
         visible: {
@@ -107,8 +106,8 @@ export function RevealItem({
 }
 
 /**
- * Word-by-word editorial headline reveal that replays cleanly whether the visitor
- * scrolls down or back up into view. Optionally italicizes the final word in maroon.
+ * Word-by-word editorial headline reveal that plays once when first scrolled into view.
+ * Optionally italicizes the final word in maroon.
  */
 export function AnimatedWords({
   text,
@@ -129,7 +128,7 @@ export function AnimatedWords({
     <motion.span
       initial="hidden"
       whileInView="visible"
-      viewport={{ once: false, amount: 0.15 }}
+      viewport={{ once: true, amount: 0.15 }}
       variants={{
         hidden: {},
         visible: {

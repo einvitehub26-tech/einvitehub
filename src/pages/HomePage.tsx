@@ -282,7 +282,7 @@ export function HomePage({
             <motion.div
               initial={{ opacity: 0, scale: 0.96, y: 18 }}
               whileInView={{ opacity: 1, scale: 1, y: 0 }}
-              viewport={{ once: false, amount: 0.12 }}
+              viewport={{ once: true, amount: 0.12 }}
               transition={{ duration: 0.78, delay: 0.08, ease: EDITORIAL_EASE }}
               className="lg:col-span-6 relative py-2 sm:py-4 flex items-center justify-center"
             >
@@ -340,7 +340,7 @@ export function HomePage({
                 <motion.div
                   initial={{ opacity: 0, y: 16, rotate: 2.5 }}
                   whileInView={{ opacity: 1, y: 0, rotate: 2 }}
-                  viewport={{ once: false, amount: 0.1 }}
+                  viewport={{ once: true, amount: 0.1 }}
                   animate={{ y: [0, 6, 0] }}
                   transition={{
                     opacity: { duration: 0.65, delay: 0.2, ease: EDITORIAL_EASE },
@@ -375,7 +375,7 @@ export function HomePage({
                 <motion.div
                   initial={{ opacity: 0, scale: 0.85 }}
                   whileInView={{ opacity: 1, scale: 1 }}
-                  viewport={{ once: false, amount: 0.1 }}
+                  viewport={{ once: true, amount: 0.1 }}
                   animate={{ rotate: [-3, 3, -3] }}
                   transition={{
                     opacity: { duration: 0.55, delay: 0.22, ease: EDITORIAL_EASE },
