@@ -401,10 +401,10 @@ values (
     "hero_description": "Discover beautifully designed digital invitations for your special moments. Choose your favourite design, personalize every detail with our team and share your celebration through one beautiful link.",
     "hero_primary_cta": "Explore Invitations",
     "hero_secondary_cta": "Chat With Us",
-    "hero_image": "",
+    "hero_image": "/src/assets/images/hero_einvite_showcase_1796870454622.jpg",
     "experience_headline": "Designed for Guests to Experience, Not Just Read",
     "experience_description": "Every E-Invite Hub invitation brings together refined typography, smooth motion, interactive ceremony timelines, Google Maps directions, and curated photo galleries in one seamless mobile-first link.",
-    "experience_image": "",
+    "experience_image": "/src/assets/images/experience_mobile_invite_1796870456653.jpg",
     "social_headline": "Follow Our Creative Journey",
     "social_description": "Discover beautiful invitation inspiration, new designs and celebration ideas from E-Invite Hub."
   }'::jsonb,
@@ -416,12 +416,59 @@ values (
     "site_title": "E-Invite Hub — Beautiful Invitations. Unforgettable Experiences.",
     "site_description": "Discover beautifully designed digital invitations for your special moments. Choose your favourite design, personalize every detail with our team and share your celebration through one beautiful link.",
     "canonical_domain": "https://einvitehub.com",
-    "og_image": ""
+    "og_image": "/src/assets/images/hero_einvite_showcase_1796870454622.jpg"
   }'::jsonb
 )
 on conflict (id) do nothing;
 
+-- Initial FAQs (idempotent: only inserts each default question if missing)
+insert into public.faqs (question, answer, display_order, is_published)
+select q, a, ord, true
+from (
+  values
+    (
+      'How does the personalization process work at E-Invite Hub?',
+      'Browse our curated demo invitations and experience them live. Once you find a design you love, click "Personalize This Design" to connect with our team on WhatsApp. After confirming pricing and details, simply send us your names, photographs, dates, ceremony schedule, and venue links—we handle every customization for you.',
+      1
+    ),
+    (
+      'Do I need to design or edit the invitation myself?',
+      'No. E-Invite Hub is a full-service personalization studio rather than a DIY template tool. Our designers craft and polish your personalized invitation so typography, photographs, animations, and mobile layout look effortless before delivery.',
+      2
+    ),
+    (
+      'How will I receive and share my finalized invitation?',
+      'Once your invitation is finalized and approved, we publish it under a dedicated, shareable URL (for example, einvitehub.com/invite/couple-names/design-id) that you can forward directly via WhatsApp, SMS, email, or social media.',
+      3
+    ),
+    (
+      'Will my guests need to install an app or sign in to view the invite?',
+      'Never. Every invitation opens smoothly in any mobile or desktop browser with fast loading, clear typography, Google Maps venue directions, and optional interactive RSVP.',
+      4
+    ),
+    (
+      'Can details like timings or venues be updated after publishing?',
+      'Yes. Simply message our team on WhatsApp with any schedule, venue, or detail updates, and we update your live invitation link without changing the URL you already shared with guests.',
+      5
+    ),
+    (
+      'How long is my personalized invitation hosted and available?',
+      'Every personalized invitation link is hosted by E-Invite Hub and remains live and accessible for 1 full year from publication, after which the link expires. If you wish to keep your invitation online beyond 1 year, simply message our team on WhatsApp to extend hosting.',
+      6
+    )
+) as seed(q, a, ord)
+where not exists (
+  select 1 from public.faqs existing where existing.question = seed.q
+);
+
+-- ============================================================================
 -- 12. Supabase Storage Bucket & Policies
+-- Notes:
+--   • The SQL below automatically creates the public `einvite-media` bucket.
+--   • If your Supabase SQL editor restricts writes to `storage.buckets`, create
+--     a public bucket named `einvite-media` manually in Dashboard -> Storage,
+--     then re-run the policy statements below.
+-- ============================================================================
 insert into storage.buckets (id, name, public)
 values ('einvite-media', 'einvite-media', true)
 on conflict (id) do nothing;
@@ -448,3 +495,14 @@ create policy "Admins can delete einvite-media"
   on storage.objects for delete
   to authenticated
   using (bucket_id = 'einvite-media' and public.is_admin());
+
+-- ============================================================================
+-- 13. First Administrator Setup Note
+-- After running this file:
+--   1. Create your admin account in Supabase Dashboard -> Authentication -> Users
+--      (disable public signups in Authentication -> Providers -> Email).
+--   2. Grant admin access by running:
+--      insert into public.admin_users (email, role)
+--      values ('your-admin@einvitehub.com', 'super_admin')
+--      on conflict (email) do nothing;
+-- ============================================================================

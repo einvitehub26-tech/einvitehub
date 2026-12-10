@@ -1,4 +1,5 @@
 import { getBrowserSupabase, isSupabaseConfiguredInBrowser } from './supabase';
+import { SEED_CATEGORIES, SEED_DEMOS, SEED_FAQS, SEED_SETTINGS } from './seedFallback';
 import type {
   AdminStats,
   Category,
@@ -12,24 +13,11 @@ import type {
   WebsiteSettings,
 } from '../types';
 
-let memoryAdminToken: string | null = null;
-
-export function setAdminToken(token: string | null): void {
-  memoryAdminToken = token;
-}
-
-export function getAdminToken(): string | null {
-  return memoryAdminToken;
-}
-
 async function getEffectiveToken(): Promise<string | null> {
-  if (memoryAdminToken) return memoryAdminToken;
   const sb = getBrowserSupabase();
-  if (sb) {
-    const { data } = await sb.auth.getSession();
-    return data.session?.access_token || null;
-  }
-  return null;
+  if (!sb) return null;
+  const { data } = await sb.auth.getSession();
+  return data.session?.access_token || null;
 }
 
 async function apiFetch<T>(url: string, init: RequestInit = {}, auth = false): Promise<T> {
@@ -39,9 +27,10 @@ async function apiFetch<T>(url: string, init: RequestInit = {}, auth = false): P
   }
   if (auth) {
     const token = await getEffectiveToken();
-    if (token) {
-      headers.set('Authorization', `Bearer ${token}`);
+    if (!token) {
+      throw new Error('Administrator sign-in required.');
     }
+    headers.set('Authorization', `Bearer ${token}`);
   }
   const res = await fetch(url, { ...init, headers });
   const contentType = res.headers.get('content-type') || '';
@@ -68,7 +57,15 @@ export async function fetchBootstrap(): Promise<BootstrapPayload> {
     return await apiFetch<BootstrapPayload>('/api/public/bootstrap');
   } catch (err) {
     const sb = getBrowserSupabase();
-    if (!sb) throw err;
+    if (!sb) {
+      return {
+        settings: SEED_SETTINGS,
+        categories: SEED_CATEGORIES,
+        featuredDemos: SEED_DEMOS.filter((d) => d.is_featured),
+        testimonials: [],
+        faqs: SEED_FAQS,
+      };
+    }
     const [settingsRes, catRes, demoRes, testRes, faqRes] = await Promise.all([
       sb.from('website_settings').select('*').eq('id', 'default').maybeSingle(),
       sb.from('categories').select('*').eq('is_active', true).order('display_order'),
@@ -81,15 +78,19 @@ export async function fetchBootstrap(): Promise<BootstrapPayload> {
       sb.from('testimonials').select('*').eq('is_published', true).order('display_order'),
       sb.from('faqs').select('*').eq('is_published', true).order('display_order'),
     ]);
+    if (settingsRes.error && catRes.error && demoRes.error) {
+      throw err;
+    }
     const categories = (catRes.data || []) as Category[];
     const catMap = new Map(categories.map((c) => [c.id, c]));
     const featuredDemos = ((demoRes.data || []) as DemoTemplate[]).map((d) => ({
       ...d,
+      gallery_images: Array.isArray(d.gallery_images) ? d.gallery_images : [],
       category_name: catMap.get(d.category_id)?.name || 'Other Celebrations',
       category_slug: catMap.get(d.category_id)?.slug || 'other-celebrations',
     }));
     return {
-      settings: settingsRes.data as WebsiteSettings,
+      settings: (settingsRes.data as WebsiteSettings) || SEED_SETTINGS,
       categories,
       featuredDemos,
       testimonials: (testRes.data || []) as Testimonial[],
@@ -114,19 +115,25 @@ export async function fetchPublicDemos(params: {
     return data.demos;
   } catch (err) {
     const sb = getBrowserSupabase();
-    if (!sb) throw err;
-    const [demoRes, catRes] = await Promise.all([
-      sb.from('demo_templates').select('*').eq('is_published', true).order('display_order'),
-      sb.from('categories').select('*').eq('is_active', true),
-    ]);
-    const catMap = new Map(((catRes.data || []) as Category[]).map((c) => [c.id, c]));
-    let list = ((demoRes.data || []) as DemoTemplate[])
-      .filter((d) => catMap.has(d.category_id))
-      .map((d) => ({
-        ...d,
-        category_name: catMap.get(d.category_id)?.name,
-        category_slug: catMap.get(d.category_id)?.slug,
-      }));
+    let list: DemoTemplate[] = [];
+    if (!sb) {
+      list = [...SEED_DEMOS];
+    } else {
+      const [demoRes, catRes] = await Promise.all([
+        sb.from('demo_templates').select('*').eq('is_published', true).order('display_order'),
+        sb.from('categories').select('*').eq('is_active', true),
+      ]);
+      if (demoRes.error) throw err;
+      const catMap = new Map(((catRes.data || []) as Category[]).map((c) => [c.id, c]));
+      list = ((demoRes.data || []) as DemoTemplate[])
+        .filter((d) => !d.category_id || catMap.has(d.category_id))
+        .map((d) => ({
+          ...d,
+          gallery_images: Array.isArray(d.gallery_images) ? d.gallery_images : [],
+          category_name: catMap.get(d.category_id)?.name,
+          category_slug: catMap.get(d.category_id)?.slug,
+        }));
+    }
     if (params.category && params.category !== 'all') {
       list = list.filter((d) => d.category_slug === params.category);
     }
@@ -140,6 +147,13 @@ export async function fetchPublicDemos(params: {
           d.short_description.toLowerCase().includes(q)
       );
     }
+    if (params.sort === 'newest') {
+      list.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+    } else if (params.sort === 'price_asc') {
+      list.sort((a, b) => (a.price ?? Number.MAX_SAFE_INTEGER) - (b.price ?? Number.MAX_SAFE_INTEGER));
+    } else if (params.sort === 'price_desc') {
+      list.sort((a, b) => (b.price ?? -1) - (a.price ?? -1));
+    }
     return list;
   }
 }
@@ -150,17 +164,25 @@ export async function fetchPublicDemoBySlug(slug: string): Promise<DemoTemplate>
     return data.demo;
   } catch (err) {
     const sb = getBrowserSupabase();
-    if (!sb) throw err;
+    if (!sb) {
+      const key = slug.trim().toLowerCase();
+      const found = SEED_DEMOS.find(
+        (d) => d.slug.toLowerCase() === key || d.demo_code.toLowerCase() === key || d.id === slug
+      );
+      if (found) return found;
+      throw new Error('Invitation design not found.');
+    }
     const { data, error } = await sb
       .from('demo_templates')
       .select('*')
       .eq('is_published', true)
       .or(`slug.eq.${slug},demo_code.ilike.${slug}`)
       .maybeSingle();
-    if (error || !data) throw new Error('Invitation design not found.');
+    if (error || !data) throw err instanceof Error ? err : new Error('Invitation design not found.');
     const { data: cat } = await sb.from('categories').select('name, slug').eq('id', data.category_id).maybeSingle();
     return {
       ...(data as DemoTemplate),
+      gallery_images: Array.isArray(data.gallery_images) ? data.gallery_images : [],
       category_name: cat?.name,
       category_slug: cat?.slug,
     };
@@ -179,7 +201,7 @@ export async function fetchPublicInvitation(slug: string): Promise<CustomerInvit
     const { data, error } = await sb
       .from('public_customer_invitations')
       .select('*')
-      .eq('slug', slug)
+      .eq('slug', slug.trim().toLowerCase())
       .maybeSingle();
     if (error || !data) throw new Error('Invitation not found.');
     return data as CustomerInvitation;
@@ -188,7 +210,12 @@ export async function fetchPublicInvitation(slug: string): Promise<CustomerInvit
 
 export async function submitGuestRsvp(
   invitationId: string,
-  payload: { guest_name: string; attendance: 'attending' | 'not_attending' | 'maybe'; guest_count: number; message?: string }
+  payload: {
+    guest_name: string;
+    attendance: 'attending' | 'not_attending' | 'maybe';
+    guest_count: number;
+    message?: string;
+  }
 ): Promise<RSVPResponse> {
   try {
     const data = await apiFetch<{ rsvp: RSVPResponse }>(
@@ -199,73 +226,83 @@ export async function submitGuestRsvp(
   } catch (err) {
     const sb = getBrowserSupabase();
     if (!sb) throw err;
-    const { data, error } = await sb
-      .from('rsvp_responses')
-      .insert({ invitation_id: invitationId, ...payload })
-      .select('*')
-      .single();
+    const id = crypto.randomUUID();
+    const created_at = new Date().toISOString();
+    // Anon RLS allows INSERT on rsvp_responses without SELECT.
+    const { error } = await sb.from('rsvp_responses').insert({
+      id,
+      invitation_id: invitationId,
+      guest_name: payload.guest_name,
+      attendance: payload.attendance,
+      guest_count: payload.guest_count,
+      message: payload.message || '',
+      created_at,
+    });
     if (error) throw new Error(error.message);
-    return data as RSVPResponse;
+    return {
+      id,
+      invitation_id: invitationId,
+      guest_name: payload.guest_name,
+      attendance: payload.attendance,
+      guest_count: payload.guest_count,
+      message: payload.message || '',
+      created_at,
+    };
   }
 }
 
 // ============================================================================
-// ADMIN AUTH & DATA API
+// ADMIN AUTH & DATA API (Supabase Auth + Verified Cloudflare Pages Functions)
 // ============================================================================
 export interface AuthStatus {
-  mode: 'supabase' | 'local';
-  needsSetup: boolean;
+  mode: 'supabase';
   supabasePublicConfigured: boolean;
   supabaseServerConfigured: boolean;
 }
 
 export async function fetchAuthStatus(): Promise<AuthStatus> {
   try {
-    return await apiFetch<AuthStatus>('/api/admin/auth/status');
+    const remote = await apiFetch<AuthStatus>('/api/admin/auth/status');
+    return {
+      mode: 'supabase',
+      supabasePublicConfigured: isSupabaseConfiguredInBrowser && remote.supabasePublicConfigured,
+      supabaseServerConfigured: remote.supabaseServerConfigured,
+    };
   } catch {
     return {
-      mode: isSupabaseConfiguredInBrowser ? 'supabase' : 'local',
-      needsSetup: false,
+      mode: 'supabase',
       supabasePublicConfigured: isSupabaseConfiguredInBrowser,
-      supabaseServerConfigured: isSupabaseConfiguredInBrowser,
+      supabaseServerConfigured: false,
     };
   }
 }
 
-export async function setupInitialLocalAdmin(email: string, password: string) {
-  const res = await apiFetch<{ token: string; user: { email: string; role: string } }>(
-    '/api/admin/auth/setup',
-    { method: 'POST', body: JSON.stringify({ email, password }) }
-  );
-  setAdminToken(res.token);
-  return res;
-}
-
-export async function loginAdmin(email: string, password: string, mode: 'supabase' | 'local') {
-  if (mode === 'supabase') {
-    const sb = getBrowserSupabase();
-    if (!sb) throw new Error('Supabase browser client is not configured.');
-    const { data, error } = await sb.auth.signInWithPassword({ email, password });
-    if (error) throw new Error(error.message);
-    if (!data.session?.access_token) throw new Error('No session token returned.');
-    setAdminToken(data.session.access_token);
-    const me = await apiFetch<{ user: { email: string; role: string } }>('/api/admin/auth/me', {}, true);
-    return me;
+export async function loginAdmin(email: string, password: string) {
+  const sb = getBrowserSupabase();
+  if (!sb) {
+    throw new Error(
+      'Supabase client environment variables (VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY) are not configured.'
+    );
   }
-  const res = await apiFetch<{ token: string; user: { email: string; role: string } }>(
-    '/api/admin/auth/login',
-    { method: 'POST', body: JSON.stringify({ email, password }) }
+  const { data, error } = await sb.auth.signInWithPassword({ email, password });
+  if (error) throw new Error(error.message);
+  if (!data.session?.access_token) throw new Error('No authentication session returned.');
+  return apiFetch<{ user: { id: string; email: string; role: string }; mode: string }>(
+    '/api/admin/auth/me',
+    {},
+    true
   );
-  setAdminToken(res.token);
-  return res;
 }
 
 export async function verifyAdminSession() {
-  return apiFetch<{ user: { email: string; role: string }; mode: string }>('/api/admin/auth/me', {}, true);
+  return apiFetch<{ user: { id: string; email: string; role: string }; mode: string }>(
+    '/api/admin/auth/me',
+    {},
+    true
+  );
 }
 
 export async function logoutAdmin() {
-  setAdminToken(null);
   const sb = getBrowserSupabase();
   if (sb) {
     await sb.auth.signOut();
@@ -277,21 +314,38 @@ export const adminApi = {
 
   getCategories: () => apiFetch<{ categories: Category[] }>('/api/admin/categories', {}, true),
   createCategory: (body: Partial<Category>) =>
-    apiFetch<{ category: Category }>('/api/admin/categories', { method: 'POST', body: JSON.stringify(body) }, true),
+    apiFetch<{ category: Category }>(
+      '/api/admin/categories',
+      { method: 'POST', body: JSON.stringify(body) },
+      true
+    ),
   updateCategory: (id: string, body: Partial<Category>) =>
-    apiFetch<{ category: Category }>(`/api/admin/categories/${id}`, { method: 'PUT', body: JSON.stringify(body) }, true),
+    apiFetch<{ category: Category }>(
+      `/api/admin/categories/${encodeURIComponent(id)}`,
+      { method: 'PUT', body: JSON.stringify(body) },
+      true
+    ),
   deleteCategory: (id: string) =>
-    apiFetch<{ ok: boolean }>(`/api/admin/categories/${id}`, { method: 'DELETE' }, true),
+    apiFetch<{ ok: boolean }>(`/api/admin/categories/${encodeURIComponent(id)}`, { method: 'DELETE' }, true),
 
   getDemos: () => apiFetch<{ demos: DemoTemplate[] }>('/api/admin/demos', {}, true),
   createDemo: (body: Partial<DemoTemplate>) =>
-    apiFetch<{ demo: DemoTemplate }>('/api/admin/demos', { method: 'POST', body: JSON.stringify(body) }, true),
+    apiFetch<{ demo: DemoTemplate }>(
+      '/api/admin/demos',
+      { method: 'POST', body: JSON.stringify(body) },
+      true
+    ),
   updateDemo: (id: string, body: Partial<DemoTemplate>) =>
-    apiFetch<{ demo: DemoTemplate }>(`/api/admin/demos/${id}`, { method: 'PUT', body: JSON.stringify(body) }, true),
+    apiFetch<{ demo: DemoTemplate }>(
+      `/api/admin/demos/${encodeURIComponent(id)}`,
+      { method: 'PUT', body: JSON.stringify(body) },
+      true
+    ),
   deleteDemo: (id: string) =>
-    apiFetch<{ ok: boolean }>(`/api/admin/demos/${id}`, { method: 'DELETE' }, true),
+    apiFetch<{ ok: boolean }>(`/api/admin/demos/${encodeURIComponent(id)}`, { method: 'DELETE' }, true),
 
-  getInvitations: () => apiFetch<{ invitations: CustomerInvitation[] }>('/api/admin/invitations', {}, true),
+  getInvitations: () =>
+    apiFetch<{ invitations: CustomerInvitation[] }>('/api/admin/invitations', {}, true),
   checkInvitationSlug: (slug: string, excludeId?: string) => {
     const qs = new URLSearchParams({ slug });
     if (excludeId) qs.set('excludeId', excludeId);
@@ -309,28 +363,37 @@ export const adminApi = {
     ),
   updateInvitation: (id: string, body: Partial<CustomerInvitation>) =>
     apiFetch<{ invitation: CustomerInvitation }>(
-      `/api/admin/invitations/${id}`,
+      `/api/admin/invitations/${encodeURIComponent(id)}`,
       { method: 'PUT', body: JSON.stringify(body) },
       true
     ),
   deleteInvitation: (id: string) =>
-    apiFetch<{ ok: boolean }>(`/api/admin/invitations/${id}`, { method: 'DELETE' }, true),
+    apiFetch<{ ok: boolean }>(`/api/admin/invitations/${encodeURIComponent(id)}`, { method: 'DELETE' }, true),
   getInvitationRsvps: (id: string) =>
-    apiFetch<{ rsvps: RSVPResponse[] }>(`/api/admin/invitations/${id}/rsvps`, {}, true),
+    apiFetch<{ rsvps: RSVPResponse[] }>(
+      `/api/admin/invitations/${encodeURIComponent(id)}/rsvps`,
+      {},
+      true
+    ),
 
   getEnquiries: () => apiFetch<{ enquiries: EnquiryOrder[] }>('/api/admin/enquiries', {}, true),
   createEnquiry: (body: Partial<EnquiryOrder>) =>
-    apiFetch<{ enquiry: EnquiryOrder }>('/api/admin/enquiries', { method: 'POST', body: JSON.stringify(body) }, true),
+    apiFetch<{ enquiry: EnquiryOrder }>(
+      '/api/admin/enquiries',
+      { method: 'POST', body: JSON.stringify(body) },
+      true
+    ),
   updateEnquiry: (id: string, body: Partial<EnquiryOrder>) =>
     apiFetch<{ enquiry: EnquiryOrder }>(
-      `/api/admin/enquiries/${id}`,
+      `/api/admin/enquiries/${encodeURIComponent(id)}`,
       { method: 'PUT', body: JSON.stringify(body) },
       true
     ),
   deleteEnquiry: (id: string) =>
-    apiFetch<{ ok: boolean }>(`/api/admin/enquiries/${id}`, { method: 'DELETE' }, true),
+    apiFetch<{ ok: boolean }>(`/api/admin/enquiries/${encodeURIComponent(id)}`, { method: 'DELETE' }, true),
 
-  getTestimonials: () => apiFetch<{ testimonials: Testimonial[] }>('/api/admin/testimonials', {}, true),
+  getTestimonials: () =>
+    apiFetch<{ testimonials: Testimonial[] }>('/api/admin/testimonials', {}, true),
   createTestimonial: (body: Partial<Testimonial>) =>
     apiFetch<{ testimonial: Testimonial }>(
       '/api/admin/testimonials',
@@ -339,23 +402,36 @@ export const adminApi = {
     ),
   updateTestimonial: (id: string, body: Partial<Testimonial>) =>
     apiFetch<{ testimonial: Testimonial }>(
-      `/api/admin/testimonials/${id}`,
+      `/api/admin/testimonials/${encodeURIComponent(id)}`,
       { method: 'PUT', body: JSON.stringify(body) },
       true
     ),
   deleteTestimonial: (id: string) =>
-    apiFetch<{ ok: boolean }>(`/api/admin/testimonials/${id}`, { method: 'DELETE' }, true),
+    apiFetch<{ ok: boolean }>(`/api/admin/testimonials/${encodeURIComponent(id)}`, { method: 'DELETE' }, true),
 
   getFaqs: () => apiFetch<{ faqs: FAQItem[] }>('/api/admin/faqs', {}, true),
   createFaq: (body: Partial<FAQItem>) =>
-    apiFetch<{ faq: FAQItem }>('/api/admin/faqs', { method: 'POST', body: JSON.stringify(body) }, true),
+    apiFetch<{ faq: FAQItem }>(
+      '/api/admin/faqs',
+      { method: 'POST', body: JSON.stringify(body) },
+      true
+    ),
   updateFaq: (id: string, body: Partial<FAQItem>) =>
-    apiFetch<{ faq: FAQItem }>(`/api/admin/faqs/${id}`, { method: 'PUT', body: JSON.stringify(body) }, true),
-  deleteFaq: (id: string) => apiFetch<{ ok: boolean }>(`/api/admin/faqs/${id}`, { method: 'DELETE' }, true),
+    apiFetch<{ faq: FAQItem }>(
+      `/api/admin/faqs/${encodeURIComponent(id)}`,
+      { method: 'PUT', body: JSON.stringify(body) },
+      true
+    ),
+  deleteFaq: (id: string) =>
+    apiFetch<{ ok: boolean }>(`/api/admin/faqs/${encodeURIComponent(id)}`, { method: 'DELETE' }, true),
 
   getSettings: () => apiFetch<{ settings: WebsiteSettings }>('/api/admin/settings', {}, true),
   updateSettings: (body: Partial<WebsiteSettings>) =>
-    apiFetch<{ settings: WebsiteSettings }>('/api/admin/settings', { method: 'PUT', body: JSON.stringify(body) }, true),
+    apiFetch<{ settings: WebsiteSettings }>(
+      '/api/admin/settings',
+      { method: 'PUT', body: JSON.stringify(body) },
+      true
+    ),
 
   getMedia: () => apiFetch<{ assets: MediaAsset[] }>('/api/admin/media', {}, true),
   uploadMediaFile: async (file: File): Promise<MediaAsset> => {

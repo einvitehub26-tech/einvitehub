@@ -882,11 +882,17 @@ export function AdminSettingsSection({
         <h3 className="font-sans text-sm font-semibold text-[#191816]">
           Supabase Database & Storage Status:{' '}
           <span className={storageMode === 'supabase' ? 'text-emerald-700' : 'text-[#8C6D32]'}>
-            {storageMode === 'supabase' ? 'Connected to Supabase' : 'Preview Local Store Active'}
+            {storageMode === 'supabase' ? 'Connected to Supabase' : 'Supabase Setup Required'}
           </span>
         </h3>
         <p className="text-xs text-[#5C5852] leading-relaxed">
-          To connect your existing Supabase project, run <code className="font-mono-tabular">/supabase/schema.sql</code> in the Supabase SQL Editor, add your admin user email to <code className="font-mono-tabular">public.admin_users</code>, and set <code className="font-mono-tabular">VITE_SUPABASE_URL</code>, <code className="font-mono-tabular">VITE_SUPABASE_ANON_KEY</code>, <code className="font-mono-tabular">SUPABASE_URL</code>, <code className="font-mono-tabular">SUPABASE_ANON_KEY</code>, and <code className="font-mono-tabular">SUPABASE_SERVICE_ROLE_KEY</code> in your environment secrets.
+          To connect your Supabase project on Cloudflare Pages, run{' '}
+          <code className="font-mono-tabular">supabase/schema.sql</code> in the Supabase SQL Editor, add your admin user to{' '}
+          <code className="font-mono-tabular">public.admin_users</code>, and set{' '}
+          <code className="font-mono-tabular">VITE_SUPABASE_URL</code>,{' '}
+          <code className="font-mono-tabular">VITE_SUPABASE_ANON_KEY</code>,{' '}
+          <code className="font-mono-tabular">SUPABASE_URL</code>, and{' '}
+          <code className="font-mono-tabular">SUPABASE_SERVICE_ROLE_KEY</code> in Cloudflare Pages environment variables.
         </p>
       </div>
 

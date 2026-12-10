@@ -26,10 +26,10 @@ import {
   fetchAuthStatus,
   loginAdmin,
   logoutAdmin,
-  setupInitialLocalAdmin,
   verifyAdminSession,
   type AuthStatus,
 } from '../lib/api';
+import { isSupabaseConfiguredInBrowser } from '../lib/supabase';
 import type {
   AdminStats,
   Category,
@@ -77,7 +77,7 @@ type AdminTab =
 export function AdminPage({ onPublicRefresh }: { onPublicRefresh?: () => Promise<void> }) {
   const [authStatus, setAuthStatus] = useState<AuthStatus | null>(null);
   const [adminUser, setAdminUser] = useState<{ email: string; role: string } | null>(null);
-  const [storageMode, setStorageMode] = useState('local');
+  const [storageMode, setStorageMode] = useState('supabase');
   const [authLoading, setAuthLoading] = useState(true);
   const [authEmail, setAuthEmail] = useState('');
   const [authPassword, setAuthPassword] = useState('');
@@ -146,7 +146,7 @@ export function AdminPage({ onPublicRefresh }: { onPublicRefresh?: () => Promise
           const me = await verifyAdminSession();
           if (active && me.user) {
             setAdminUser(me.user);
-            setStorageMode(me.mode);
+            setStorageMode(me.mode || 'supabase');
           }
         } catch {
           // Not authenticated yet
@@ -169,18 +169,12 @@ export function AdminPage({ onPublicRefresh }: { onPublicRefresh?: () => Promise
 
   const handleAuthSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!authStatus) return;
     setAuthSubmitting(true);
     setAuthError('');
     try {
-      if (authStatus.needsSetup) {
-        const res = await setupInitialLocalAdmin(authEmail, authPassword);
-        setAdminUser(res.user);
-        setAuthStatus({ ...authStatus, needsSetup: false });
-      } else {
-        const res = await loginAdmin(authEmail, authPassword, authStatus.mode);
-        setAdminUser(res.user);
-      }
+      const res = await loginAdmin(authEmail, authPassword);
+      setAdminUser(res.user);
+      setStorageMode(res.mode || 'supabase');
     } catch (err) {
       setAuthError((err as Error).message);
     } finally {
@@ -203,6 +197,9 @@ export function AdminPage({ onPublicRefresh }: { onPublicRefresh?: () => Promise
   }
 
   if (!adminUser) {
+    const supabaseMissing =
+      !isSupabaseConfiguredInBrowser || (authStatus && !authStatus.supabaseServerConfigured);
+
     return (
       <>
         <SeoHead
@@ -222,14 +219,22 @@ export function AdminPage({ onPublicRefresh }: { onPublicRefresh?: () => Promise
                 <Lock className="w-4 h-4 text-[#8C6D32]" />
               </div>
               <h1 className="font-display text-3xl font-semibold text-[#191816]">
-                {authStatus?.needsSetup ? 'Initialize Admin Access' : 'Administrator Sign In'}
+                Administrator Sign In
               </h1>
               <p className="mt-1.5 text-xs text-[#5C5852]">
-                {authStatus?.needsSetup
-                  ? 'Set the initial administrator email and password to secure your E-Invite Hub workspace.'
-                  : 'Authorized studio administrators only. Public customer accounts are disabled.'}
+                Sign in with your Supabase Auth administrator account. Public customer accounts are disabled.
               </p>
             </div>
+
+            {supabaseMissing && (
+              <div className="mb-4 text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-3.5 py-2.5 leading-relaxed">
+                Configure <code className="font-mono-tabular">VITE_SUPABASE_URL</code>,{' '}
+                <code className="font-mono-tabular">VITE_SUPABASE_ANON_KEY</code>,{' '}
+                <code className="font-mono-tabular">SUPABASE_URL</code>, and{' '}
+                <code className="font-mono-tabular">SUPABASE_SERVICE_ROLE_KEY</code> in Cloudflare Pages environment variables, then create an admin user in Supabase Auth and add them to{' '}
+                <code className="font-mono-tabular">public.admin_users</code>.
+              </div>
+            )}
 
             <form onSubmit={handleAuthSubmit} className="space-y-4">
               <div>
@@ -253,10 +258,9 @@ export function AdminPage({ onPublicRefresh }: { onPublicRefresh?: () => Promise
                 <input
                   type="password"
                   required
-                  minLength={authStatus?.needsSetup ? 8 : 1}
                   value={authPassword}
                   onChange={(e) => setAuthPassword(e.target.value)}
-                  placeholder={authStatus?.needsSetup ? 'Minimum 8 characters' : 'Enter password'}
+                  placeholder="Enter password"
                   className="w-full px-3.5 py-2.5 text-sm border border-[#E5E1DA] rounded-lg focus:outline-none focus:border-[#8C6D32]"
                 />
               </div>
@@ -272,11 +276,7 @@ export function AdminPage({ onPublicRefresh }: { onPublicRefresh?: () => Promise
                 disabled={authSubmitting}
                 className="w-full py-3 text-sm font-medium text-white bg-[#191816] hover:bg-[#2F2D29] rounded-lg transition-colors disabled:opacity-60"
               >
-                {authSubmitting
-                  ? 'Authenticating...'
-                  : authStatus?.needsSetup
-                    ? 'Create Admin Account & Enter'
-                    : 'Sign In to Admin Panel'}
+                {authSubmitting ? 'Authenticating...' : 'Sign In to Admin Panel'}
               </button>
             </form>
 
