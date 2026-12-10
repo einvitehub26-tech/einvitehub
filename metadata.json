@@ -1,0 +1,6 @@
+{
+  "name": "E-Invite Hub",
+  "description": "Discover beautifully designed digital invitations for weddings, engagements, birthdays, and special celebrations. Choose your favourite design and personalize every detail with E-Invite Hub.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
