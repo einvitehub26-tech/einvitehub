@@ -530,8 +530,77 @@ const CONFIG = {
 </div>
 </main>
 
+
 <script>
-(function(){
+/* ---------- customer mode ----------
+   /palace-story/?invite=<slug> loads that customer's invitation from
+   the E-Invite Hub API and personalises this template with their
+   names, date, venue, events and photos. Without ?invite= the page
+   stays the Ananya & Vikram sample demo. */
+window.__customerReady = (async () => {
+  const q = new URLSearchParams(location.search);
+  const slug = q.get("invite");
+  if (!slug) return;
+  const apiBase = (q.get("api") || "").replace(/\/$/, "");
+  try {
+    const r = await fetch(apiBase + "/api/public/invitations/" + encodeURIComponent(slug));
+    if (!r.ok) return;
+    const inv = (await r.json()).invitation;
+    if (!inv) return;
+    window.__invitation = inv;
+    const ed = inv.event_details || {}, vd = inv.venue_details || {}, cd = inv.customization_data || {};
+    const names = String(inv.couple_or_person_names || "").split(/\s*(?:&|\band\b)\s*/i).filter(Boolean);
+    if (names[0]) CONFIG.bride = names[0];
+    if (names[1]) CONFIG.groom = names[1];
+    CONFIG.brideParents = (ed.family_details || "").replace(/Family \/ Additional Celebration Details/i, "").trim();
+    CONFIG.groomParents = ed.host_names ? "Hosted by " + ed.host_names : "";
+    if (ed.event_date) {
+      let hh = 18, mm = 30;
+      const m = String(ed.event_time || "").match(/(\d{1,2}):(\d{2})\s*(AM|PM)?/i);
+      if (m) { hh = +m[1]; mm = +m[2]; if (/pm/i.test(m[3] || "") && hh < 12) hh += 12; if (/am/i.test(m[3] || "") && hh === 12) hh = 0; }
+      CONFIG.weddingISO = ed.event_date + "T" + String(hh).padStart(2, "0") + ":" + String(mm).padStart(2, "0") + ":00+05:30";
+      const d = new Date(ed.event_date + "T12:00:00+05:30");
+      CONFIG.weddingDateText = d.toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" });
+    }
+    const venueFull = [vd.venue_name, vd.address, vd.city].filter(Boolean).join(", ");
+    if (venueFull) CONFIG.venue = venueFull;
+    const venueShort = [vd.venue_name, vd.city].filter(Boolean).join(", ");
+    if (venueShort) CONFIG.venueShort = venueShort;
+    CONFIG.mapUrl = vd.google_maps_url || ("https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(venueFull || CONFIG.venue));
+    CONFIG.rsvpBy = cd.rsvp_note || "Kindly reply soon";
+    const artFor = t => /mehendi/i.test(t) ? "assets/event-mehendi.webp" : /haldi/i.test(t) ? "assets/event-haldi.webp" : /sangeet/i.test(t) ? "assets/event-sangeet.webp" : /reception|walima/i.test(t) ? "assets/event-reception.webp" : "assets/event-shaadi.webp";
+    const fmtDate = v => { const d = new Date(v + "T12:00:00+05:30"); return isNaN(d) ? v : d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" }); };
+    if (Array.isArray(ed.schedule) && ed.schedule.length) {
+      CONFIG.events = ed.schedule.map(ev => ({
+        name: ev.title || "Celebration", art: artFor(ev.title || ""),
+        date: ev.date ? fmtDate(ev.date) : CONFIG.weddingDateText,
+        time: ev.time || ed.event_time || "", venue: ev.venue || venueShort || CONFIG.venueShort,
+        note: ev.description || ""
+      }));
+    } else {
+      CONFIG.events = [{
+        name: inv.event_title || "Wedding", art: "assets/event-shaadi.webp",
+        date: ed.event_date ? fmtDate(ed.event_date) : CONFIG.weddingDateText,
+        time: ed.event_time || "", venue: venueShort || CONFIG.venueShort,
+        note: ed.dress_code ? "Dress code: " + ed.dress_code : ""
+      }];
+    }
+    const pics = [cd.hero_photo].concat(inv.gallery_images || []).filter(Boolean);
+    const uniq = Array.from(new Set(pics));
+    if (uniq.length) CONFIG.photos = uniq.map(src => ({ src, caption: "" }));
+    document.title = CONFIG.bride + " & " + CONFIG.groom + " — Wedding Invitation | E-Invite Hub";
+    const kicker = document.querySelector(".hero__kicker");
+    if (kicker && ed.greeting_line) kicker.textContent = ed.greeting_line;
+    const evNote = document.querySelector("#events .head__note");
+    if (evNote) evNote.textContent = CONFIG.events.length > 1 ? "A celebration journey, in " + CONFIG.events.length + " ceremonies" : "One beautiful celebration";
+    const note = document.querySelector(".rsvp__note");
+    if (note) note.textContent = "Your RSVP goes straight to the family.";
+  } catch (e) { /* fall back to sample */ }
+})();
+</script>
+<script>
+(async function(){
+await window.__customerReady;
 "use strict";
 const $ = (s, c) => (c||document).querySelector(s);
 const $$ = (s, c) => Array.from((c||document).querySelectorAll(s));
@@ -703,8 +772,25 @@ $$("#rsvp-choice .choice").forEach(b => b.addEventListener("click", () => {
   $("#rsvp-guests-field").style.display = attending === "yes" ? "" : "none";
 }));
 $("#share-wa").href = "https://wa.me/?text=" + encodeURIComponent(CONFIG.bride + " & " + CONFIG.groom + " — " + CONFIG.weddingDateText + ", " + CONFIG.venueShort + " " + location.href);
-$("#rsvp-form").addEventListener("submit", e => {
+$("#rsvp-form").addEventListener("submit", async e => {
   e.preventDefault();
+  if (window.__invitation) {
+    const btn = $("#rsvp-send"); btn.disabled = true; btn.textContent = "Sending...";
+    try {
+      const phone = $("#rsvp-phone").value.trim();
+      const msg = $("#rsvp-message").value.trim();
+      await fetch("/api/public/invitations/" + window.__invitation.id + "/rsvp", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          guest_name: $("#rsvp-name").value.trim(),
+          attendance: attending === "yes" ? "attending" : "not_attending",
+          guest_count: attending === "yes" ? (+$("#rsvp-guests").value || 1) : 0,
+          message: [msg, phone ? "Phone: " + phone : ""].filter(Boolean).join(" | ")
+        })
+      });
+    } catch (err) { /* still show thanks; family also reachable on WhatsApp */ }
+    btn.disabled = false; btn.textContent = "Send RSVP";
+  }
   const name = $("#rsvp-name").value.trim().split(" ")[0] || "friend";
   $("#rsvp-form").hidden = true;
   if (attending === "yes") $("#rsvp-thanks").hidden = false;
