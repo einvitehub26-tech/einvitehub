@@ -43,6 +43,7 @@ import type {
 } from '../types';
 import { BrandLogo } from '../components/BrandLogo';
 import { SeoHead } from '../components/SeoHead';
+import { syncFavicon } from '../lib/utils';
 import {
   AdminCategoriesSection,
   AdminDemosSection,
@@ -74,7 +75,13 @@ type AdminTab =
   | 'seo'
   | 'general';
 
-export function AdminPage({ onPublicRefresh }: { onPublicRefresh?: () => Promise<void> }) {
+export function AdminPage({
+  publicSettings,
+  onPublicRefresh,
+}: {
+  publicSettings?: WebsiteSettings;
+  onPublicRefresh?: () => Promise<void>;
+}) {
   const [authStatus, setAuthStatus] = useState<AuthStatus | null>(null);
   const [adminUser, setAdminUser] = useState<{ email: string; role: string } | null>(null);
   const [storageMode, setStorageMode] = useState('supabase');
@@ -167,6 +174,14 @@ export function AdminPage({ onPublicRefresh }: { onPublicRefresh?: () => Promise
     }
   }, [adminUser, loadAllAdminData]);
 
+  const effectiveLogoUrl = settings?.logo_url ?? publicSettings?.logo_url ?? '';
+  const effectiveBusinessName =
+    settings?.business_name || publicSettings?.business_name || 'E-Invite Hub';
+
+  useEffect(() => {
+    syncFavicon(effectiveLogoUrl);
+  }, [effectiveLogoUrl]);
+
   const handleAuthSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthSubmitting(true);
@@ -205,13 +220,13 @@ export function AdminPage({ onPublicRefresh }: { onPublicRefresh?: () => Promise
         <SeoHead
           title="Admin Sign In | E-Invite Hub"
           description="Authorized administrator access for E-Invite Hub."
-          canonicalPath="/admin"
+          canonicalPath="/admnrfq"
           noindex
         />
         <div className="min-h-screen bg-[#FAF6F0] flex flex-col items-center justify-center px-4 py-12">
           <div className="w-full max-w-md bg-white border border-[#E5E1DA] rounded-xl p-7 sm:p-8 shadow-sm">
             <div className="flex justify-center mb-6">
-              <BrandLogo />
+              <BrandLogo logoUrl={effectiveLogoUrl} businessName={effectiveBusinessName} />
             </div>
 
             <div className="text-center mb-6">
@@ -319,7 +334,7 @@ export function AdminPage({ onPublicRefresh }: { onPublicRefresh?: () => Promise
       <SeoHead
         title={`${activeNavLabel} | E-Invite Hub Admin`}
         description="E-Invite Hub administration panel."
-        canonicalPath="/admin"
+        canonicalPath="/admnrfq"
         noindex
       />
 
@@ -327,7 +342,7 @@ export function AdminPage({ onPublicRefresh }: { onPublicRefresh?: () => Promise
         {/* Desktop Sidebar */}
         <aside className="hidden lg:flex lg:flex-col w-64 bg-white border-r border-[#E5E1DA] shrink-0">
           <div className="h-16 px-5 border-b border-[#E5E1DA] flex items-center">
-            <BrandLogo logoUrl={settings?.logo_url} businessName={settings?.business_name || 'E-Invite Hub'} size="sm" />
+            <BrandLogo logoUrl={effectiveLogoUrl} businessName={effectiveBusinessName} size="sm" />
           </div>
 
           <nav className="flex-1 p-3 space-y-0.5 overflow-y-auto">
@@ -382,7 +397,7 @@ export function AdminPage({ onPublicRefresh }: { onPublicRefresh?: () => Promise
             <div className="fixed inset-0 bg-black/40" onClick={() => setMobileNavOpen(false)} />
             <div className="relative w-72 max-w-[85vw] bg-white h-full flex flex-col shadow-xl">
               <div className="h-16 px-4 border-b border-[#E5E1DA] flex items-center justify-between">
-                <BrandLogo size="sm" />
+                <BrandLogo logoUrl={effectiveLogoUrl} businessName={effectiveBusinessName} size="sm" />
                 <button type="button" onClick={() => setMobileNavOpen(false)} className="p-2">
                   <X className="w-5 h-5" />
                 </button>

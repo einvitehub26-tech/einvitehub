@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { sanitizeExternalUrl } from '../lib/utils';
 
 interface BrandLogoProps {
@@ -16,6 +16,10 @@ export function BrandLogo({
 }: BrandLogoProps) {
   const [imgError, setImgError] = useState(false);
   const safeLogo = sanitizeExternalUrl(logoUrl);
+
+  useEffect(() => {
+    setImgError(false);
+  }, [safeLogo]);
 
   const heightClass = size === 'sm' ? 'h-7' : size === 'lg' ? 'h-10' : 'h-8';
   const textClass =

@@ -12,7 +12,7 @@ import {
   Users,
 } from 'lucide-react';
 import type { WebsiteSettings } from '../types';
-import { buildGeneralWhatsAppMessage, buildWhatsAppUrl } from '../lib/utils';
+import { buildGeneralWhatsAppMessage, buildWhatsAppUrl, sanitizeExternalUrl } from '../lib/utils';
 import { SeoHead } from '../components/SeoHead';
 import { AnimatedWords, EDITORIAL_EASE, Reveal, RevealItem, RevealStagger } from '../components/MotionPrimitives';
 
@@ -333,8 +333,18 @@ export function LiveDemoExperiencePage({ settings }: LiveDemoExperiencePageProps
                 </Reveal>
               </section>
 
-              <footer className="py-6 px-4 text-center text-xs text-[#6B625B] bg-white border-t border-[#EAE2D6]">
-                E-Invite Hub Demo · Personalized invitations are hosted &amp; available for 1 full year
+              <footer className="py-6 px-4 text-center text-xs text-[#6B625B] bg-white border-t border-[#EAE2D6] space-y-2">
+                {sanitizeExternalUrl(settings.logo_url) && (
+                  <img
+                    src={sanitizeExternalUrl(settings.logo_url)}
+                    alt={settings.business_name}
+                    referrerPolicy="no-referrer"
+                    className="h-6 w-auto mx-auto object-contain"
+                  />
+                )}
+                <p>
+                  {settings.business_name} Demo · Personalized invitations are hosted &amp; available for 1 full year
+                </p>
               </footer>
             </motion.div>
           )}

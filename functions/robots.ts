@@ -21,7 +21,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   const body = [
     'User-agent: *',
     'Allow: /',
-    'Disallow: /admin',
+    'Disallow: /admnrfq',
     'Disallow: /api/',
     'Disallow: /invite/',
     'Disallow: /live-demo/',

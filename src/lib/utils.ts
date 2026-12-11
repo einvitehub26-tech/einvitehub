@@ -119,3 +119,21 @@ export function buildCustomerInvitationPath(slug: string, demoCode?: string): st
   const cleanDemo = demoCode ? encodeURIComponent(demoCode) : 'BESPOKE';
   return `/invite/${cleanSlug}/${cleanDemo}`;
 }
+
+export function syncFavicon(logoUrl: string | undefined | null): void {
+  if (typeof document === 'undefined') return;
+  const href = sanitizeExternalUrl(logoUrl) || '/favicon.svg';
+  const rels = ['icon', 'shortcut icon', 'apple-touch-icon'];
+  for (const rel of rels) {
+    let link = document.querySelector(`link[rel="${rel}"]`) as HTMLLinkElement | null;
+    if (!link) {
+      link = document.createElement('link');
+      link.rel = rel;
+      document.head.appendChild(link);
+    }
+    if (link.getAttribute('href') !== href) {
+      link.href = href;
+    }
+  }
+}
+

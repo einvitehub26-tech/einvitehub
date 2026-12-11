@@ -43,6 +43,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
     let description =
       'Discover beautifully designed digital invitations for your special moments. Choose your favourite design, personalize every detail with our team and share your celebration through one beautiful link.';
     let ogImage = '/src/assets/images/hero_einvite_showcase_1796870454622.webp';
+    let logoUrl = '';
     let canonicalBase = 'https://einvitehub.com';
     let robots = 'index, follow';
 
@@ -60,12 +61,13 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           settings.seo_defaults?.og_image ||
           settings.homepage_content?.hero_image ||
           ogImage;
+        logoUrl = (settings.logo_url || '').trim();
       } catch {
         // Fall back gracefully to static defaults if Supabase is temporarily unavailable
       }
     }
 
-    if (reqPath === '/admin' || reqPath.startsWith('/admin/')) {
+    if (reqPath === '/admnrfq' || reqPath.startsWith('/admnrfq/')) {
       title = 'Admin Console | E-Invite Hub';
       description = 'Authorized administrator console for E-Invite Hub.';
       robots = 'noindex, nofollow';
@@ -206,6 +208,20 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         out,
         /<meta\s+name="twitter:image"\s+content="[^"]*"\s*\/?>/i,
         `<meta name="twitter:image" content="${escapeHtml(resolvedOgImage)}" />`
+      );
+    }
+
+    if (logoUrl && (logoUrl.startsWith('/') || /^https?:\/\//i.test(logoUrl))) {
+      const resolvedFavicon = logoUrl.startsWith('/') ? `${canonicalBase}${logoUrl}` : logoUrl;
+      out = replaceOrAppendMeta(
+        out,
+        /<link\s+rel="icon"\s+href="[^"]*"\s*\/?>/i,
+        `<link rel="icon" href="${escapeHtml(resolvedFavicon)}" />`
+      );
+      out = replaceOrAppendMeta(
+        out,
+        /<link\s+rel="apple-touch-icon"\s+href="[^"]*"\s*\/?>/i,
+        `<link rel="apple-touch-icon" href="${escapeHtml(resolvedFavicon)}" />`
       );
     }
 

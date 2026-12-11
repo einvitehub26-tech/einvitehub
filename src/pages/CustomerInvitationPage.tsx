@@ -668,7 +668,15 @@ export function CustomerInvitationPage({ settings }: CustomerInvitationPageProps
           </section>
         )}
 
-        <footer className="py-8 text-center text-xs text-[#5C5852] border-t border-[#E5E1DA] bg-white space-y-1">
+        <footer className="py-8 text-center text-xs text-[#5C5852] border-t border-[#E5E1DA] bg-white space-y-1.5">
+          {sanitizeExternalUrl(settings.logo_url) && (
+            <img
+              src={sanitizeExternalUrl(settings.logo_url)}
+              alt={settings.business_name}
+              referrerPolicy="no-referrer"
+              className="h-7 w-auto mx-auto object-contain mb-1"
+            />
+          )}
           <p>
             Digital Invitation Crafted by{' '}
             <Link to="/" className="font-medium text-[#191816] hover:text-[#8C6D32]">

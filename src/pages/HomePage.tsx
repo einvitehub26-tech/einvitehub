@@ -145,12 +145,17 @@ export function HomePage({
     },
   ];
 
+  const canonicalBase = (settings.seo_defaults?.canonical_domain || 'https://einvitehub.com').replace(/\/+$/, '');
+  const safeOrgLogo = sanitizeExternalUrl(settings.logo_url);
+  const resolvedOrgLogo = safeOrgLogo.startsWith('/') ? `${canonicalBase}${safeOrgLogo}` : safeOrgLogo;
+
   const jsonLd: Array<Record<string, unknown>> = [
     {
       '@context': 'https://schema.org',
       '@type': 'Organization',
       name: settings.business_name,
-      url: settings.seo_defaults?.canonical_domain || 'https://einvitehub.com',
+      url: canonicalBase,
+      logo: resolvedOrgLogo || undefined,
       email: settings.business_email || undefined,
       sameAs: [
         settings.instagram_url,

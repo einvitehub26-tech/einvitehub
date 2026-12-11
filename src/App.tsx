@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { MotionConfig } from 'motion/react';
 import { fetchBootstrap, type BootstrapPayload } from './lib/api';
-import { buildGeneralWhatsAppMessage } from './lib/utils';
+import { buildGeneralWhatsAppMessage, syncFavicon } from './lib/utils';
 import type { DemoTemplate } from './types';
 import { PublicHeader } from './components/PublicHeader';
 import { PublicFooter } from './components/PublicFooter';
@@ -50,6 +50,10 @@ function AppShell() {
   useEffect(() => {
     loadBootstrap();
   }, [loadBootstrap]);
+
+  useEffect(() => {
+    syncFavicon(bootstrap?.settings?.logo_url);
+  }, [bootstrap?.settings?.logo_url]);
 
   if (loading) {
     return (
@@ -183,7 +187,10 @@ function AppShell() {
           path="/invite/:slug"
           element={<CustomerInvitationPage settings={settings} />}
         />
-        <Route path="/admin/*" element={<AdminPage onPublicRefresh={loadBootstrap} />} />
+        <Route
+          path="/admnrfq/*"
+          element={<AdminPage publicSettings={settings} onPublicRefresh={loadBootstrap} />}
+        />
         <Route
           path="*"
           element={
