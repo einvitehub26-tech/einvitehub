@@ -42,7 +42,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
     let title = 'E-Invite Hub — Beautiful Invitations. Unforgettable Experiences.';
     let description =
       'Discover beautifully designed digital invitations for your special moments. Choose your favourite design, personalize every detail with our team and share your celebration through one beautiful link.';
-    let ogImage = '/src/assets/images/hero_einvite_showcase_1796870454622.jpg';
+    let ogImage = '/src/assets/images/hero_einvite_showcase_1796870454622.webp';
     let canonicalBase = 'https://einvitehub.com';
     let robots = 'index, follow';
 

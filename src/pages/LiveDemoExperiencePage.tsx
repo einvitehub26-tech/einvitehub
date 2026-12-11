@@ -159,7 +159,7 @@ export function LiveDemoExperiencePage({ settings }: LiveDemoExperiencePageProps
 
                   <Reveal delay={0.14} className="mt-7 max-w-md mx-auto aspect-[4/3] rounded-2xl overflow-hidden border border-[#E7DEC9] bg-white p-1.5 sm:p-2 shadow-sm">
                     <img
-                      src="/src/assets/images/hero_einvite_showcase_1796870454622.jpg"
+                      src="/src/assets/images/hero_einvite_showcase_1796870454622.webp"
                       alt="Eliza and Daniel Wedding Showcase"
                       className="w-full h-full object-cover rounded-xl"
                     />

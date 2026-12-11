@@ -40,11 +40,11 @@ const DEFAULT_SETTINGS_FALLBACK: WebsiteSettingsRecord = {
       'Discover beautifully designed digital invitations for your special moments. Choose your favourite design, personalize every detail with our team and share your celebration through one beautiful link.',
     hero_primary_cta: 'Explore Invitations',
     hero_secondary_cta: 'Chat With Us',
-    hero_image: '/src/assets/images/hero_einvite_showcase_1796870454622.jpg',
+    hero_image: '/src/assets/images/hero_einvite_showcase_1796870454622.webp',
     experience_headline: 'Designed for Guests to Experience, Not Just Read',
     experience_description:
       'Every E-Invite Hub invitation brings together refined typography, smooth motion, interactive ceremony timelines, Google Maps directions, and curated photo galleries in one seamless mobile-first link.',
-    experience_image: '/src/assets/images/experience_mobile_invite_1796870456653.jpg',
+    experience_image: '/src/assets/images/experience_mobile_invite_1796870456653.webp',
     social_headline: 'Follow Our Creative Journey',
     social_description:
       'Discover beautiful invitation inspiration, new designs and celebration ideas from E-Invite Hub.',
@@ -59,13 +59,35 @@ const DEFAULT_SETTINGS_FALLBACK: WebsiteSettingsRecord = {
     site_description:
       'Discover beautifully designed digital invitations for your special moments. Choose your favourite design, personalize every detail with our team and share your celebration through one beautiful link.',
     canonical_domain: 'https://einvitehub.com',
-    og_image: '/src/assets/images/hero_einvite_showcase_1796870454622.jpg',
+    og_image: '/src/assets/images/hero_einvite_showcase_1796870454622.webp',
   },
   updated_at: new Date(0).toISOString(),
 };
 
+const BUILT_IN_WEBP_MAP: Record<string, string> = {
+  '/src/assets/images/hero_einvite_showcase_1796870454622.jpg':
+    '/src/assets/images/hero_einvite_showcase_1796870454622.webp',
+  '/src/assets/images/craft_bespoke_studio_1796870455630.jpg':
+    '/src/assets/images/craft_bespoke_studio_1796870455630.webp',
+  '/src/assets/images/experience_mobile_invite_1796870456653.jpg':
+    '/src/assets/images/experience_mobile_invite_1796870456653.webp',
+};
+
+function normalizeBuiltInImageUrl(value: string | undefined): string {
+  if (!value) return '';
+  return BUILT_IN_WEBP_MAP[value] || value;
+}
+
 function mergeSettingsRow(row: Partial<WebsiteSettingsRecord> | null | undefined): WebsiteSettingsRecord {
   if (!row) return DEFAULT_SETTINGS_FALLBACK;
+  const homepage = {
+    ...DEFAULT_SETTINGS_FALLBACK.homepage_content,
+    ...(row.homepage_content || {}),
+  };
+  const seo = {
+    ...DEFAULT_SETTINGS_FALLBACK.seo_defaults,
+    ...(row.seo_defaults || {}),
+  };
   return {
     ...DEFAULT_SETTINGS_FALLBACK,
     ...row,
@@ -74,16 +96,17 @@ function mergeSettingsRow(row: Partial<WebsiteSettingsRecord> | null | undefined
       ? row.custom_social_links
       : DEFAULT_SETTINGS_FALLBACK.custom_social_links,
     homepage_content: {
-      ...DEFAULT_SETTINGS_FALLBACK.homepage_content,
-      ...(row.homepage_content || {}),
+      ...homepage,
+      hero_image: normalizeBuiltInImageUrl(homepage.hero_image),
+      experience_image: normalizeBuiltInImageUrl(homepage.experience_image),
     },
     footer_content: {
       ...DEFAULT_SETTINGS_FALLBACK.footer_content,
       ...(row.footer_content || {}),
     },
     seo_defaults: {
-      ...DEFAULT_SETTINGS_FALLBACK.seo_defaults,
-      ...(row.seo_defaults || {}),
+      ...seo,
+      og_image: normalizeBuiltInImageUrl(seo.og_image),
     },
   };
 }
@@ -161,7 +184,10 @@ export async function listPublicDemos(
       const cat = catMap.get(d.category_id);
       return {
         ...d,
-        gallery_images: Array.isArray(d.gallery_images) ? d.gallery_images : [],
+        cover_image: normalizeBuiltInImageUrl(d.cover_image),
+        gallery_images: Array.isArray(d.gallery_images)
+          ? d.gallery_images.map(normalizeBuiltInImageUrl)
+          : [],
         category_name: cat?.name || 'Other Celebrations',
         category_slug: cat?.slug || 'other-celebrations',
       };
@@ -492,7 +518,10 @@ export async function listAdminDemos(sb: SupabaseClient): Promise<DemoTemplateRe
     const cat = catMap.get(d.category_id);
     return {
       ...d,
-      gallery_images: Array.isArray(d.gallery_images) ? d.gallery_images : [],
+      cover_image: normalizeBuiltInImageUrl(d.cover_image),
+      gallery_images: Array.isArray(d.gallery_images)
+        ? d.gallery_images.map(normalizeBuiltInImageUrl)
+        : [],
       category_name: cat?.name || 'Other Celebrations',
       category_slug: cat?.slug || 'other-celebrations',
     };

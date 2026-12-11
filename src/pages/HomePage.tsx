@@ -84,10 +84,10 @@ export function HomePage({
 
   const heroImageSrc =
     sanitizeExternalUrl(hc.hero_image) ||
-    '/src/assets/images/hero_einvite_showcase_1796870454622.jpg';
+    '/src/assets/images/hero_einvite_showcase_1796870454622.webp';
   const expImageSrc =
     sanitizeExternalUrl(hc.experience_image) ||
-    '/src/assets/images/experience_mobile_invite_1796870456653.jpg';
+    '/src/assets/images/experience_mobile_invite_1796870456653.webp';
 
   const handleChatClick = (customMsg?: string) => {
     const msg = customMsg || buildGeneralWhatsAppMessage();
@@ -519,7 +519,7 @@ export function HomePage({
               </div>
               <div className="mt-6 sm:mt-8 rounded-2xl overflow-hidden border border-[#E7DEC9] bg-[#FAF6F0] p-2 shadow-sm aspect-[4/3] group">
                 <img
-                  src="/src/assets/images/craft_bespoke_studio_1796870455630.jpg"
+                  src="/src/assets/images/craft_bespoke_studio_1796870455630.webp"
                   alt="E-Invite Hub bespoke design studio crafting digital invitations"
                   loading="lazy"
                   referrerPolicy="no-referrer"

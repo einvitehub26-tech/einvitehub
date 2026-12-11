@@ -378,8 +378,8 @@ select
   c.id,
   'An heirloom-inspired digital wedding suite with animated seal opening, multi-ceremony schedule, venue maps, and guest RSVP.',
   'Royal Ivory Heritage pairs warm parchment tones and refined serif typography with an interactive envelope reveal, full wedding itinerary, Google Maps directions, photo gallery, and guest RSVP. Personalized by our studio and hosted on your dedicated shareable link for 1 full year.',
-  '/src/assets/images/hero_einvite_showcase_1796870454622.jpg',
-  '["/src/assets/images/experience_mobile_invite_1796870456653.jpg"]'::jsonb,
+  '/src/assets/images/hero_einvite_showcase_1796870454622.webp',
+  '["/src/assets/images/experience_mobile_invite_1796870456653.webp"]'::jsonb,
   '/live-demo/royal-ivory-heritage-wed001',
   false,
   true,
@@ -401,10 +401,10 @@ values (
     "hero_description": "Discover beautifully designed digital invitations for your special moments. Choose your favourite design, personalize every detail with our team and share your celebration through one beautiful link.",
     "hero_primary_cta": "Explore Invitations",
     "hero_secondary_cta": "Chat With Us",
-    "hero_image": "/src/assets/images/hero_einvite_showcase_1796870454622.jpg",
+    "hero_image": "/src/assets/images/hero_einvite_showcase_1796870454622.webp",
     "experience_headline": "Designed for Guests to Experience, Not Just Read",
     "experience_description": "Every E-Invite Hub invitation brings together refined typography, smooth motion, interactive ceremony timelines, Google Maps directions, and curated photo galleries in one seamless mobile-first link.",
-    "experience_image": "/src/assets/images/experience_mobile_invite_1796870456653.jpg",
+    "experience_image": "/src/assets/images/experience_mobile_invite_1796870456653.webp",
     "social_headline": "Follow Our Creative Journey",
     "social_description": "Discover beautiful invitation inspiration, new designs and celebration ideas from E-Invite Hub."
   }'::jsonb,
@@ -416,7 +416,7 @@ values (
     "site_title": "E-Invite Hub — Beautiful Invitations. Unforgettable Experiences.",
     "site_description": "Discover beautifully designed digital invitations for your special moments. Choose your favourite design, personalize every detail with our team and share your celebration through one beautiful link.",
     "canonical_domain": "https://einvitehub.com",
-    "og_image": "/src/assets/images/hero_einvite_showcase_1796870454622.jpg"
+    "og_image": "/src/assets/images/hero_einvite_showcase_1796870454622.webp"
   }'::jsonb
 )
 on conflict (id) do nothing;
