@@ -103,24 +103,10 @@ export function PublicFooter({ settings, categories, onContactFallback }: Public
           </div>
         </div>
 
-        <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#8E837A]">
+        <div className="pt-8 flex items-center justify-center text-center text-xs text-[#8E837A]">
           <p>
             © {year} {settings.footer_content?.copyright || `${settings.business_name}. All rights reserved.`}
           </p>
-          <div className="flex items-center gap-4">
-            <a
-              href="https://einvitehub.com/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hover:text-[#FAF6F0] transition-colors"
-            >
-              einvitehub.com
-            </a>
-            <span aria-hidden="true">·</span>
-            <Link to="/admin" className="hover:text-[#FAF6F0] transition-colors">
-              Admin
-            </Link>
-          </div>
         </div>
       </div>
     </footer>
