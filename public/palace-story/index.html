@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ananya &amp; Vikram — Wedding Invitation | E-Invite Hub</title>
+<meta name="description" content="A sample wedding invitation website by E-Invite Hub — an opening film, a watercolour palace story, countdown, gallery and RSVP.">
+<meta name="robots" content="noindex, follow">
+<meta name="theme-color" content="#fdf8ef">
+<meta name="color-scheme" content="only light">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Ananya & Vikram — Wedding Invitation">
+<meta property="og:description" content="Together with our families, we invite you to celebrate with us in Jaipur.">
+<meta property="og:image" content="assets/og.jpg">
+<link rel="preload" as="image" href="assets/invite-seal.webp" fetchpriority="high">
+<link rel="stylesheet" href="assets/fonts.css">
+<style>
+:root{
+  --ivory:#fdf8ef; --ink:#4a3428; --ink-soft:#7a5c48; --gold:#b08d3e; --gold-2:#d4af37;
+  --blush:#e8a2b4; --rose:#c4748c; --sage:#8e9c7b;
+  --serif:'Cormorant Garamond',Georgia,serif; --caps:'Cinzel',serif;
+  --script:'Great Vibes',cursive; --sans:'Jost',system-ui,sans-serif;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+html.is-sealed{overflow:hidden}
+body{background:var(--ivory);color:var(--ink);font-family:var(--serif);font-size:19px;line-height:1.55;-webkit-font-smoothing:antialiased;overflow-x:clip}
+img{display:block;max-width:100%}
+button{font:inherit;cursor:pointer;background:none;border:0;color:inherit}
+a{color:var(--gold)}
+.eyebrow{font-family:var(--caps);font-size:.72rem;letter-spacing:.34em;text-transform:uppercase;color:var(--gold);text-align:center}
+.gold-text{background:linear-gradient(100deg,#9a7b2d,#e9cf8a 40%,#b08d3e 60%,#e9cf8a);-webkit-background-clip:text;background-clip:text;color:transparent}
+[data-reveal]{opacity:0;transform:translateY(26px);transition:opacity .9s ease,transform .9s cubic-bezier(.22,.8,.3,1)}
+[data-reveal].is-in{opacity:1;transform:none}
+.flourish{width:min(300px,70vw);margin:14px auto 0}
+.flourish img{width:100%}
+
+/* ---------- opening: seal screen + film ---------- */
+.seal-screen{position:fixed;inset:0;z-index:60;background:var(--ivory);display:flex;align-items:stretch;justify-content:center;
+  transition:opacity .45s ease}
+.seal-screen.is-gone{display:none}
+.seal-screen.is-leaving{opacity:0;pointer-events:none;transition:opacity .55s ease}
+.seal-screen.is-leaving .seal-screen__img{transform:scale(.985)}
+.seal-screen__backdrop{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(26px) brightness(1.06);transform:scale(1.15);opacity:.55}
+.seal-screen__img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 42%;
+  transition:transform .45s ease}
+@media (min-width:760px){
+  /* Desktop: show the WHOLE cover artwork, never a zoomed crop.
+     A soft blurred copy fills the wide screen behind it. */
+  .seal-screen__img{object-fit:contain}
+}
+.seal-screen__scrim{position:absolute;inset:0;background:linear-gradient(to top,rgba(253,248,239,.6),transparent 42%)}
+.seal-btn{position:absolute;left:50%;bottom:max(7vh,44px);transform:translateX(-50%);z-index:2;
+  padding:10px 6px;background:none;border:0;font-family:var(--caps);letter-spacing:.34em;font-size:.86rem;
+  color:var(--ink);text-transform:uppercase;animation:breathe 2.6s ease-in-out infinite}
+.seal-btn::before{content:"";display:block;width:54px;height:1px;background:var(--gold);margin:0 auto 12px}
+.seal-btn::after{content:"";display:block;width:54px;height:1px;background:var(--gold);margin:12px auto 0}
+@keyframes breathe{0%,100%{opacity:.65}50%{opacity:1}}
+@keyframes pulse{0%,100%{box-shadow:0 12px 34px rgba(60,35,10,.35),0 0 0 0 rgba(212,175,55,.45)}50%{box-shadow:0 12px 34px rgba(60,35,10,.35),0 0 0 16px rgba(212,175,55,0)}}
+.film{position:fixed;inset:0;z-index:59;background:#000;display:none;transition:opacity .7s ease}
+.film.is-on{display:block}
+.film.is-out{opacity:0;pointer-events:none}
+.film video{width:100%;height:100%;object-fit:cover}
+@media (min-width:760px){.film video{object-fit:contain}}
+.film__skip{position:absolute;right:16px;bottom:max(22px,env(safe-area-inset-bottom));z-index:2;padding:9px 20px;border-radius:999px;
+  background:rgba(253,248,239,.9);font-family:var(--sans);font-size:.85rem;letter-spacing:.08em;color:var(--ink)}
+
+/* ---------- floating controls ---------- */
+.music-toggle{position:fixed;left:14px;bottom:max(14px,env(safe-area-inset-bottom));z-index:55;width:52px;height:52px;border-radius:50%;
+  background:rgba(253,248,239,.94);border:1px solid var(--gold-2);display:flex;align-items:center;justify-content:center;
+  box-shadow:0 8px 22px rgba(60,35,10,.25)}
+.music-toggle svg{width:24px;height:24px;fill:none;stroke:var(--gold);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.music-toggle .slash{display:none}
+.music-toggle.is-muted .slash{display:block}
+.music-toggle.is-playing .disc{animation:spin 5s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.fs-btn{position:fixed;right:14px;top:max(12px,env(safe-area-inset-top));z-index:55;width:44px;height:44px;border-radius:50%;
+  background:rgba(253,248,239,.9);border:1px solid var(--gold-2);display:flex;align-items:center;justify-content:center}
+.fs-btn svg{width:20px;height:20px;fill:none;stroke:var(--gold);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* ---------- hero ---------- */
+.hero{position:relative;min-height:100svh;overflow:hidden;display:flex;flex-direction:column;align-items:center;background:linear-gradient(#f7e8d5,var(--ivory) 78%)}
+.hero__bg{position:absolute;inset:0}
+.hero__bg img{width:100%;height:100%;object-fit:cover;object-position:50% 100%}
+@media (min-width:900px){
+  /* Desktop: a proper WIDE hero — the painting fills the full screen
+     width like a cinema backdrop (not the narrow mobile column).
+     The crop is anchored high so the sky, domes and palace stay in
+     frame, and the ivory scrim + deep text colours keep the names
+     readable over it. */
+  .hero__bg img{object-fit:cover;object-position:50% 26%}
+  .hero__content{max-width:1080px}
+}
+.hero__bloom{position:absolute;top:-10px;width:min(46vw,340px);z-index:2;pointer-events:none;will-change:transform}
+.hero__bloom--left{left:-14px}
+.hero__bloom--right{right:-14px;transform:scaleX(-1)}
+.hero__content{position:relative;z-index:3;text-align:center;padding:9vh 20px 26px;width:100%;
+  background:radial-gradient(ellipse 78% 88% at 50% 42%,rgba(253,248,239,.88) 0%,rgba(253,248,239,.62) 52%,rgba(253,248,239,0) 78%)}
+.hero__invocation{width:min(250px,62vw);aspect-ratio:1412/472;margin:0 auto 10px;filter:drop-shadow(0 1px 3px rgba(90,55,10,.35));
+  background:linear-gradient(120deg,#8a6d2a,#caa64f 55%,#8a6d2a);
+  -webkit-mask:url(assets/ganeshaya-mask.webp) center/contain no-repeat;mask:url(assets/ganeshaya-mask.webp) center/contain no-repeat}
+.hero__kicker{font-family:var(--caps);letter-spacing:.3em;font-size:.74rem;color:#7c4a12;font-weight:600;text-transform:uppercase}
+.hero__names{font-family:var(--script);font-weight:400;font-size:clamp(3.2rem,15vw,5.6rem);line-height:1.14;color:#43220f;margin-top:8px;
+  text-shadow:0 1px 0 rgba(253,248,239,.9),0 2px 14px rgba(253,248,239,.85)}
+.hero__names .amp{display:block;font-size:.45em;color:#96690f;line-height:.9}
+.hero__date{margin-top:14px;font-size:clamp(1.12rem,6vw,1.45rem);font-weight:700;letter-spacing:.03em;padding:0 8px;
+  color:#6d2137;background:none;-webkit-text-fill-color:#6d2137;text-shadow:0 1px 10px rgba(253,248,239,.9)}
+.hero__cta{margin-top:20px;display:inline-block;padding:13px 32px;border-radius:999px;border:1px solid #8a5a12;
+  background:#6d2137;box-shadow:0 10px 24px rgba(80,25,40,.35);font-family:var(--caps);letter-spacing:.2em;font-size:.78rem;text-decoration:none}
+.hero__cta .gold-text{background:none;color:#fdf3df;-webkit-text-fill-color:#fdf3df}
+.hero__scroll{margin-top:5vh;color:var(--gold);animation:bob 2.2s ease-in-out infinite}
+.hero__scroll svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(8px)}}
+.petals,.lanterns{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:2}
+.petal{position:absolute;top:-4vh;border-radius:60% 40% 60% 40%;background:radial-gradient(circle at 35% 35%,#f6c9d4,#e8a2b4);opacity:.75;animation:fall linear infinite}
+@keyframes fall{to{transform:translate3d(var(--sway,30px),108vh,0) rotate(320deg)}}
+.lantern{position:absolute;bottom:-8vh;width:14px;height:19px;border-radius:46% 46% 50% 50%;
+  background:radial-gradient(circle at 50% 62%,#ffe9a8,#f2b64f 58%,rgba(242,182,79,.12));filter:blur(.4px);opacity:0;animation:rise linear infinite}
+@keyframes rise{0%{opacity:0;transform:translateY(0) translateX(0)}8%{opacity:.95}90%{opacity:.8}100%{opacity:0;transform:translateY(-112vh) translateX(var(--drift,20px))}}
+
+/* ---------- invitation card ---------- */
+.invite{position:relative;padding:84px 18px 90px;overflow:hidden}
+.invite__bg{position:absolute;inset:0}
+.invite__bg img{width:100%;height:100%;object-fit:cover}
+.invite__jhumar{position:absolute;top:0;left:50%;transform:translateX(-50%);width:min(600px,112vw);z-index:3;pointer-events:none;
+  transform-origin:50% -4%;animation:sway 3.4s ease-in-out infinite alternate}
+@keyframes sway{from{transform:translateX(-50%) rotate(1.7deg)}to{transform:translateX(-50%) rotate(-1.7deg)}}
+.invite__card{position:relative;z-index:2;max-width:600px;margin:0 auto;text-align:center;padding:min(380px,78vw) 10px 10px}
+.invite__shloka{font-size:1.02rem;color:#a12c4c;line-height:1.9;font-weight:600}
+/* Full reference-style frame: a tall mihrab (ogee) arch in rose-gold,
+   a patterned double band, scalloped bottom corners, a pointed crest
+   finial on the arch, Ganesh seated inside the arch, and a closing
+   ornament at the foot — the whole card, not just a rounded top. */
+.invite__frame{position:relative;
+  border:2.5px solid #b76e79;
+  border-radius:300px 300px 46px 46px/380px 380px 46px 46px;
+  background:linear-gradient(rgba(255,251,243,.96),rgba(253,244,230,.93));
+  box-shadow:0 24px 50px rgba(90,55,15,.16),
+    inset 0 0 0 5px #fdf3e3,
+    inset 0 0 0 7.5px rgba(183,110,121,.65),
+    inset 0 0 0 12px rgba(232,162,180,.16),
+    inset 0 0 0 13.5px rgba(176,141,62,.5);
+  padding:58px 30px 40px}
+.invite__frame::before{content:"";position:absolute;top:-17px;left:50%;z-index:2;
+  width:24px;height:24px;transform:translateX(-50%) rotate(45deg);
+  border-radius:3px 50% 3px 50%;
+  background:linear-gradient(135deg,#e9b7c2,#b76e79);
+  border:2px solid #fdf8ef;box-shadow:0 4px 10px rgba(90,55,15,.3)}
+.invite__frame::after{content:"❦";position:absolute;left:50%;bottom:8px;transform:translateX(-50%);
+  color:#b76e79;font-size:1.05rem;line-height:1}
+.invite__ganesh{width:min(138px,42vw);aspect-ratio:1412/472;margin:2px auto 12px;
+  background:linear-gradient(120deg,#a35d68,#d99aa6 55%,#a35d68);
+  -webkit-mask:url(assets/ganeshaya-mask.webp) center/contain no-repeat;mask:url(assets/ganeshaya-mask.webp) center/contain no-repeat}
+@media (max-width:480px){.invite__frame{padding:50px 20px 38px}}
+.invite__lotus{width:min(200px,50vw);margin:14px auto}
+.invite__name{font-family:var(--script);font-weight:400;font-size:clamp(2.7rem,11vw,4rem);line-height:1.15}
+.invite__family{font-family:var(--sans);font-weight:300;letter-spacing:.14em;font-size:.82rem;text-transform:uppercase;color:var(--ink-soft)}
+.invite__amp{font-family:var(--script);font-size:2rem;color:var(--gold);line-height:1}
+.invite__meta{margin-top:22px}
+.invite__date{font-size:1.5rem;font-weight:600}
+.invite__venue{color:var(--ink-soft);margin-top:4px}
+.map-link{display:inline-flex;align-items:center;gap:6px;margin-top:10px;font-family:var(--sans);font-size:.9rem;letter-spacing:.06em;text-decoration:none;border-bottom:1px solid var(--gold-2);padding-bottom:2px}
+.map-link svg{width:16px;height:16px;fill:none;stroke:var(--gold);stroke-width:1.8}
+
+/* ---------- section scaffolding ---------- */
+.band{padding:84px 18px;position:relative}
+.band .head{text-align:center;max-width:640px;margin:0 auto 8px}
+.head__title{font-family:var(--script);font-weight:400;font-size:clamp(2.5rem,10vw,3.6rem);line-height:1.15;margin-top:8px}
+.head__note{color:var(--ink-soft);font-size:1.08rem}
+
+/* ---------- events ---------- */
+.band--events{background:linear-gradient(var(--ivory),#f8ecd9 30%,#f8ecd9 70%,var(--ivory));overflow:hidden}
+.events{max-width:520px;margin:40px auto 0;display:flex;flex-direction:column;gap:104px;position:relative;z-index:2;padding:26px 4px 58px 20px}
+/* Reference-style event plaque: ornate double-gold frame, a vertical
+   gold rod (pipe) with finials on the left edge, and pearl tassels
+   hanging from the bottom — no flip, a gentle rise-in instead. */
+.event{position:relative;background:linear-gradient(rgba(255,251,243,.97),rgba(253,243,228,.95));
+  border:2px solid #c08a4e;outline:1.5px solid rgba(212,175,55,.7);outline-offset:5px;border-radius:24px;
+  padding:20px 18px 24px;text-align:center;
+  box-shadow:0 18px 40px rgba(90,55,15,.13);
+  /* Door-opening reveal: odd cards are hinged on their LEFT edge and
+     swing open, even cards hinged on their RIGHT edge — like doors. */
+  opacity:0;transform:perspective(1150px) rotateY(62deg);transform-origin:left center;
+  transition:transform 1.1s cubic-bezier(.22,.8,.3,1),opacity .65s ease}
+.event:nth-child(even){transform:perspective(1150px) rotateY(-62deg);transform-origin:right center}
+.event.is-in{opacity:1;transform:perspective(1150px) rotateY(0deg)}
+.event::before{content:"";position:absolute;left:-17px;top:-30px;bottom:-30px;width:9px;border-radius:99px;
+  background:linear-gradient(90deg,#8a6d2a,#e9cf8a 45%,#b08d3e);box-shadow:0 6px 14px rgba(90,55,15,.35);z-index:3}
+.event__finial{position:absolute;left:-21.5px;width:18px;height:18px;border-radius:50%;z-index:3;
+  background:radial-gradient(circle at 35% 32%,#f7e3ae,#b08d3e 70%);box-shadow:0 3px 8px rgba(90,55,15,.4)}
+.event__finial--top{top:-40px}
+.event__finial--bot{bottom:-40px}
+/* Cards that open from the RIGHT carry their rod on the RIGHT edge —
+   the stick always sits on the same side as the door's hinge. */
+.event:nth-child(even)::before{left:auto;right:-17px}
+.event:nth-child(even) .event__finial{left:auto;right:-21.5px}
+.event__hang{position:absolute;left:50%;transform:translateX(-50%);bottom:-37px;display:flex;gap:20px;z-index:2;pointer-events:none}
+.event__hang i{display:block;width:2px;margin:0 auto;background:linear-gradient(#b08d3e,#e9cf8a);position:relative}
+.event__hang i::after{content:"";position:absolute;left:50%;transform:translateX(-50%);bottom:-13px;width:11px;height:15px;
+  border-radius:50% 50% 50% 50%/62% 62% 38% 38%;background:radial-gradient(circle at 38% 30%,#fff8ea,#d9b96a 75%);box-shadow:0 3px 6px rgba(90,55,15,.35)}
+.event__hang i:nth-child(1){height:16px}
+.event__hang i:nth-child(2){height:26px}
+.event__hang i:nth-child(3){height:16px}
+.event__art{width:100%;aspect-ratio:1/.72;object-fit:cover;border-radius:14px;border:1px solid rgba(176,141,62,.55);
+  box-shadow:inset 0 0 0 3px rgba(253,248,239,.6)}
+.event__name{font-family:var(--script);font-weight:400;font-size:2.3rem;margin-top:12px;line-height:1.1}
+.event__when{font-family:var(--sans);letter-spacing:.1em;font-size:.92rem;text-transform:uppercase;color:var(--ink-soft);margin-top:4px}
+.event__venue{font-weight:600;font-size:1.12rem;margin-top:6px}
+.event__note{font-style:italic;color:var(--ink-soft)}
+.events__decor{position:absolute;inset:0;z-index:1;pointer-events:none}
+.decor{position:absolute;opacity:.95}
+.decor--peacock{width:165px;right:-26px;top:96px;transform:scaleX(-1)}
+.decor--camel{width:230px;left:-58px;top:37%}
+.decor--horse{width:230px;right:-62px;bottom:30%}
+.decor--chandelier{width:120px;left:2%;top:8%}
+.decor--jhoomer{width:74px;right:4%;top:52%}
+.decor--nazar{width:64px;left:5%;bottom:6%}
+@media (min-width:760px){.decor--peacock{right:2%}.decor--camel{left:1%}.decor--horse{right:1%}}
+@media (max-width:759px){.decor--peacock{width:118px;top:170px;right:-14px}.decor--chandelier{width:92px}}
+
+/* ---------- gallery ---------- */
+.album{max-width:560px;margin:30px auto 0}
+.album__stage{position:relative}
+.album__photo{position:absolute;left:18.5%;top:17.5%;width:63%;height:65%;object-fit:cover}
+.album__frame{position:relative;width:100%;pointer-events:none}
+.album__arrow{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:44px;border-radius:50%;
+  background:rgba(253,248,239,.92);border:1px solid var(--gold-2);display:flex;align-items:center;justify-content:center;z-index:2}
+.album__arrow svg{width:20px;height:20px;fill:none;stroke:var(--gold);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.album__arrow--prev{left:8px}.album__arrow--next{right:8px}
+.album__caption{text-align:center;font-style:italic;color:var(--ink-soft);margin-top:12px;font-size:1.1rem}
+.album__dots{display:flex;gap:8px;justify-content:center;margin-top:10px}
+.album__dot{width:9px;height:9px;border-radius:50%;background:#dcc9a3;padding:0}
+.album__dot.is-on{background:var(--gold)}
+.album__thumbs{display:flex;gap:10px;justify-content:center;margin-top:14px}
+.thumb{width:64px;height:80px;padding:0;border-radius:6px;overflow:hidden;border:2px solid transparent;opacity:.75}
+.thumb.is-on{border-color:var(--gold-2);opacity:1}
+.thumb img{width:100%;height:100%;object-fit:cover}
+.lightbox{position:fixed;inset:0;z-index:80;background:rgba(24,14,8,.94);display:none;align-items:center;justify-content:center;flex-direction:column}
+.lightbox.is-on{display:flex}
+.lightbox img{max-width:94vw;max-height:82vh;border-radius:8px}
+.lightbox__cap{color:#f3e7cd;font-style:italic;margin-top:12px}
+.lightbox__close{position:absolute;top:16px;right:16px;width:46px;height:46px;border-radius:50%;background:rgba(253,248,239,.12);color:#fff;font-size:1.3rem}
+
+/* ---------- closing: countdown + farewell on one sky ---------- */
+.closing{position:relative;overflow:hidden}
+.closing__sky{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.closing__wash{position:absolute;inset:0;background:linear-gradient(rgba(253,248,239,.25),rgba(253,248,239,0) 30%,rgba(60,30,10,.12))}
+.finale{position:relative;z-index:2;padding:84px 18px 10px;text-align:center}
+.finale__lead{font-family:var(--caps);letter-spacing:.3em;font-size:.74rem;text-transform:uppercase;color:var(--ink-soft);display:block}
+.finale__forever{font-family:var(--script);font-size:clamp(3rem,13vw,4.6rem);line-height:1.1;display:block}
+/* Countdown lives INSIDE the four frames hanging from the flower
+   garland — the garland is rendered large (it even bleeds a little
+   past the section padding on phones) so the frames, numbers and
+   labels stay big and readable on mobile and desktop alike. */
+.garland{position:relative;max-width:1020px;margin:4px auto 0;width:calc(100% + 20px);left:-10px}
+.garland>img{width:100%}
+.cd{position:absolute;transform:translate(-50%,-50%);text-align:center;width:15%}
+.cd__num{display:block;font-family:var(--caps);font-weight:700;font-size:clamp(1.3rem,6.2vw,2.3rem);line-height:1;color:#43220f;
+  text-shadow:0 1px 0 rgba(253,248,239,.95),0 0 8px rgba(253,248,239,.8)}
+.cd__lab{display:block;font-family:var(--sans);font-weight:600;font-size:clamp(.56rem,2.3vw,.72rem);letter-spacing:.05em;
+  text-transform:uppercase;color:#6b4423;margin-top:2px;white-space:nowrap;
+  text-shadow:0 1px 0 rgba(253,248,239,.95),0 0 7px rgba(253,248,239,.85)}
+@media (max-width:759px){
+  /* Mobile only (desktop already fits perfectly): stretch the garland
+     wider than the screen padding so the hanging frames grow, and
+     shrink the number + label to sit INSIDE each little frame. */
+  .garland{width:calc(100% + 76px);left:-38px}
+  .cd{width:13%}
+  .cd__num{font-size:4.4vw;line-height:1}
+  .cd__lab{font-size:.44rem;letter-spacing:0;margin-top:1px}
+  /* The seconds plaque is the smallest in the artwork — shrink its
+     text one extra step so SECONDS stays inside its frame too. */
+  .garland .cd:last-child .cd__num{font-size:4.1vw}
+  .garland .cd:last-child .cd__lab{font-size:.38rem}
+}
+.farewell{position:relative;z-index:2;padding:56px 18px 90px;text-align:center;overflow:hidden}
+.farewell__lines{font-size:clamp(1.7rem,7vw,2.4rem);font-weight:500;line-height:1.35}
+.wish-btn{margin-top:24px;padding:13px 30px;border-radius:999px;border:1px solid var(--gold-2);background:rgba(253,248,239,.8);
+  font-family:var(--caps);letter-spacing:.18em;font-size:.78rem}
+.farewell__sign{margin-top:30px;font-size:1.15rem}
+.farewell__sign .names{font-family:var(--script);font-size:2.1rem;display:block;line-height:1.2}
+.farewell__credit{margin-top:26px;font-family:var(--sans);font-size:.82rem;letter-spacing:.08em;color:var(--ink)} .farewell__credit span{display:inline-block;background:rgba(253,248,239,.72);padding:5px 14px;border-radius:999px}
+.wish-lantern{position:absolute;bottom:12%;width:16px;height:22px;border-radius:46% 46% 50% 50%;z-index:3;
+  background:radial-gradient(circle at 50% 62%,#fff3b0,#f2b64f 60%,rgba(242,182,79,.15));animation:rise 7s ease-in forwards}
+.wish-text{position:absolute;left:50%;transform:translateX(-50%);bottom:26%;z-index:3;width:min(84vw,420px);text-align:center;
+  font-style:italic;font-size:1.15rem;color:var(--ink);opacity:0;transition:opacity 1s}
+.wish-text.is-on{opacity:1}
+
+/* ---------- RSVP ---------- */
+.band--rsvp{background:linear-gradient(var(--ivory),#f8ecd9)}
+.reply{max-width:520px;margin:30px auto 0;background:rgba(255,253,248,.94);border:1px solid rgba(176,141,62,.4);border-radius:20px;
+  padding:30px 24px 26px;box-shadow:0 20px 44px rgba(90,55,15,.12)}
+.field{margin-bottom:18px;text-align:left}
+.field label{display:block;font-family:var(--sans);font-size:.82rem;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-soft);margin-bottom:7px}
+.field input,.field textarea{width:100%;padding:13px 14px;border:1px solid #d9c49a;border-radius:10px;background:#fffdf8;
+  font-family:var(--serif);font-size:16px;color:var(--ink)}
+.choice-pair{display:flex;gap:10px}
+.choice{flex:1;padding:12px;border-radius:999px;border:1px solid var(--gold-2);font-family:var(--sans);font-size:.95rem;background:#fffdf8}
+.choice[aria-pressed="true"]{background:var(--gold);color:#fff;border-color:var(--gold)}
+.reply__send{width:100%;padding:15px;border-radius:999px;background:var(--gold);color:#fff;font-family:var(--caps);letter-spacing:.2em;font-size:.85rem}
+.reply__thanks{text-align:center;padding:12px 4px}
+.reply__thanks h3{font-family:var(--script);font-weight:400;font-size:2.3rem}
+.share-row{display:flex;gap:10px;justify-content:center;margin-top:22px;flex-wrap:wrap}
+.share-btn{padding:11px 22px;border-radius:999px;border:1px solid var(--gold-2);background:rgba(253,248,239,.85);
+  font-family:var(--sans);font-size:.9rem;letter-spacing:.05em;color:var(--ink);text-decoration:none}
+.rsvp__note{max-width:520px;margin:16px auto 0;text-align:center;color:var(--ink-soft);font-style:italic;font-size:.98rem}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important;transition-duration:.01s!important}}
+</style>
+<script>
+document.documentElement.classList.add('is-sealed');
+if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+</script>
+</head>
+<body>
+
+<!-- ======================= CONFIG =======================
+     Edit the couple's details here (or via the E-Invite Hub editor).
+     Everything on the page is rendered from this one object. -->
+<script>
+const CONFIG = {
+  bride: "Ananya", groom: "Vikram",
+  brideParents: "D/O Mr. Rajesh & Mrs. Sunita Sharma",
+  groomParents: "S/O Mr. Arvind & Mrs. Kavita Mehta",
+  weddingISO: "2027-02-14T18:30:00+05:30",
+  weddingDateText: "Sunday, 14 February 2027",
+  venue: "Amrit Mahal Palace, Jal Marg, Old City, Jaipur",
+  venueShort: "Amrit Mahal Palace, Jaipur",
+  mapUrl: "https://www.google.com/maps/search/?api=1&query=Amrit+Mahal+Palace%2C+Jal+Marg%2C+Jaipur",
+  rsvpBy: "Kindly reply by 15 January 2027",
+  events: [
+    {name:"Mehendi", art:"assets/event-mehendi.webp", date:"12 Feb 2027", time:"4:00 PM", venue:"Lotus Courtyard", note:"Greens & florals encouraged"},
+    {name:"Haldi", art:"assets/event-haldi.webp", date:"13 Feb 2027", time:"10:00 AM", venue:"Poolside Courtyard", note:"Yellow & ivory tones"},
+    {name:"Sangeet", art:"assets/event-sangeet.webp", date:"13 Feb 2027", time:"7:30 PM", venue:"Royal Ballroom", note:"An evening of music and performances"},
+    {name:"Shaadi", art:"assets/event-shaadi.webp", date:"14 Feb 2027", time:"6:30 PM", venue:"Garden Mandap", note:"Festive Indian — pastels, ivory & gold"},
+    {name:"Reception", art:"assets/event-reception.webp", date:"15 Feb 2027", time:"7:30 PM", venue:"Palace Lawns", note:"Candlelit dinner and celebration"}
+  ],
+  photos: [
+    {src:"assets/scene-walking.webp", caption:"Hand in hand"},
+    {src:"assets/scene-dancing.webp", caption:"The first dance"},
+    {src:"assets/scene-hands.webp", caption:"Henna and promises"},
+    {src:"assets/scene-balcony.webp", caption:"Golden hour"}
+  ],
+  wishes: [
+    "May your evenings always be unhurried.",
+    "May the tea be hot and the arguments short.",
+    "May you keep choosing each other.",
+    "May your house be loud with the right people.",
+    "May the monsoon always find you together."
+  ]
+};
+</script>
+
+<!-- 1. Seal screen -->
+<div class="seal-screen" id="seal-screen">
+  <img class="seal-screen__backdrop" src="assets/invite-seal.webp" alt="" aria-hidden="true">
+  <img class="seal-screen__img" src="assets/invite-seal.webp" alt="Ivory wedding envelope with a gold wax seal on a marble pedestal, framed by bougainvillea">
+  <div class="seal-screen__scrim"></div>
+  <button class="seal-btn" id="open-invite" type="button">Tap to Open</button>
+</div>
+
+<!-- 2. Opening film -->
+<div class="film" id="film">
+  <video id="film-video" src="assets/intro-film.mp4" poster="assets/invite-seal.webp" muted playsinline preload="auto"></video>
+  <button class="film__skip" id="film-skip" type="button">Skip ›</button>
+</div>
+
+<!-- floating controls -->
+<audio id="bg-music" src="assets/music.mp3" loop preload="none"></audio>
+<button class="music-toggle is-muted" id="music-toggle" type="button" aria-pressed="false" aria-label="Turn music on">
+  <span class="disc"><svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></span>
+  <svg class="slash" viewBox="0 0 24 24" style="position:absolute"><line x1="3" y1="3" x2="21" y2="21"/></svg>
+</button>
+<button class="fs-btn" id="fs-btn" type="button" aria-label="View full screen">
+  <svg viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+</button>
+
+<main class="page">
+<!-- 3. Hero -->
+<section class="hero">
+  <div class="hero__bg" data-parallax="bg"><img src="assets/hero-palace.webp" alt="Watercolour illustration of a sandstone palace beneath a blush dawn sky"></div>
+  <div class="lanterns" data-lanterns="9"></div>
+  <div class="petals" data-petals="10"></div>
+  <img class="hero__bloom hero__bloom--left" src="assets/bougainvillea-alpha.webp" alt="" aria-hidden="true" data-parallax="bloom">
+  <img class="hero__bloom hero__bloom--right" src="assets/bougainvillea-alpha.webp" alt="" aria-hidden="true" data-parallax="bloom">
+  <div class="hero__content" data-parallax="content">
+    <div class="hero__invocation" role="img" aria-label="Shri Ganeshaya Namah"></div>
+    <p class="hero__kicker">Together with our families</p>
+    <h1 class="hero__names"><span data-cfg="bride"></span><span class="amp">&amp;</span><span data-cfg="groom"></span></h1>
+    <p class="hero__date gold-text" data-cfg="weddingDateText"></p>
+    <a class="hero__cta" href="#" id="save-date"><span class="gold-text">Save the Date</span></a>
+    <div class="hero__scroll" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></div>
+  </div>
+</section>
+
+<!-- 4. Invitation card -->
+<section class="invite">
+  <div class="invite__bg"><img src="assets/invite-bg.webp" alt="" loading="lazy"></div>
+  <img class="invite__jhumar" src="assets/jhumar-overlay-alpha.webp" alt="" aria-hidden="true" loading="lazy">
+  <div class="invite__card"><div class="invite__frame">
+    <div class="invite__ganesh" role="img" aria-label="Shri Ganeshaya Namah" data-reveal></div>
+    <p class="invite__shloka" lang="sa" data-reveal>वक्रतुण्ड महाकाय सूर्यकोटि समप्रभ ।<br>निर्विघ्नं कुरु मे देव सर्वकार्येषु सर्वदा ॥</p>
+    <p class="eyebrow" style="margin-top:20px" data-reveal>With the blessings of the divine</p>
+    <p data-reveal style="margin-top:8px">we request the honour of your presence<br>at the wedding celebration of</p>
+    <img class="invite__lotus" src="assets/lotus-emblem-alpha.webp" alt="" aria-hidden="true" data-reveal>
+    <div data-reveal>
+      <p class="invite__name" data-cfg="bride"></p>
+      <p class="invite__family" data-cfg="brideParents"></p>
+      <p class="invite__amp">&amp;</p>
+      <p class="invite__name" data-cfg="groom"></p>
+      <p class="invite__family" data-cfg="groomParents"></p>
+    </div>
+    <img class="invite__lotus" src="assets/lotus-emblem-alpha.webp" alt="" aria-hidden="true" data-reveal>
+    <div class="invite__meta" data-reveal>
+      <p class="invite__date" data-cfg="weddingDateText"></p>
+      <p class="invite__venue" data-cfg="venue"></p>
+      <a class="map-link" data-cfg-href="mapUrl" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M20 10c0 4.99-5.54 10.19-7.4 11.8a1 1 0 0 1-1.2 0C9.54 20.19 4 14.99 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></svg>View on map</a>
+    </div>
+  </div></div>
+</section>
+
+<!-- 5. Events -->
+<section class="band band--events" id="events">
+  <div class="events__decor" aria-hidden="true">
+    <img class="decor decor--peacock" src="assets/decor-peacock-alpha.webp" alt="" loading="lazy">
+    <img class="decor decor--camel" src="assets/decor-camel-alpha.webp" alt="" loading="lazy">
+    <img class="decor decor--horse" src="assets/decor-horse-alpha.webp" alt="" loading="lazy">
+    <img class="decor decor--chandelier" src="assets/decor-chandelier-alpha.webp" alt="" loading="lazy">
+    <img class="decor decor--jhoomer" src="assets/decor-jhoomer-alpha.webp" alt="" loading="lazy">
+    <img class="decor decor--nazar" src="assets/decor-nazar-alpha.webp" alt="" loading="lazy">
+  </div>
+  <div class="head">
+    <p class="eyebrow" data-reveal>The celebrations</p>
+    <h2 class="head__title" data-reveal>Our Events</h2>
+    <p class="head__note" data-reveal>A celebration journey, in five ceremonies</p>
+    <div class="flourish" data-reveal><img src="assets/gold-flourish-alpha.webp" alt="" aria-hidden="true"></div>
+  </div>
+  <div class="events" id="events-list"></div>
+</section>
+
+<!-- 6. Gallery -->
+<section class="band" id="gallery">
+  <div class="head">
+    <p class="eyebrow" data-reveal>Painted moments</p>
+    <h2 class="head__title" data-reveal>Our Moments</h2>
+    <p class="head__note" data-reveal>A few pages from the album</p>
+    <div class="flourish" data-reveal><img src="assets/gold-flourish-alpha.webp" alt="" aria-hidden="true"></div>
+  </div>
+  <div class="album" data-reveal>
+    <div class="album__stage" id="album-stage">
+      <img class="album__photo" id="album-photo" alt="Couple photo">
+      <img class="album__frame" src="assets/gallery-frame-alpha.webp" alt="" aria-hidden="true">
+      <button class="album__arrow album__arrow--prev" id="album-prev" type="button" aria-label="Previous photo"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <button class="album__arrow album__arrow--next" id="album-next" type="button" aria-label="Next photo"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+    </div>
+    <p class="album__caption" id="album-caption"></p>
+    <div class="album__dots" id="album-dots"></div>
+    <div class="album__thumbs" id="album-thumbs"></div>
+  </div>
+</section>
+<div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Photo viewer">
+  <button class="lightbox__close" id="lb-close" type="button" aria-label="Close">✕</button>
+  <img id="lb-img" alt="">
+  <p class="lightbox__cap" id="lb-cap"></p>
+</div>
+
+<!-- 7. RSVP -->
+<section class="band band--rsvp" id="rsvp">
+  <div class="head">
+    <p class="eyebrow" data-reveal data-cfg="rsvpBy"></p>
+    <h2 class="head__title" data-reveal>Will You Come?</h2>
+    <p class="head__note" data-reveal>A seat at our table is already yours</p>
+    <div class="flourish" data-reveal><img src="assets/gold-flourish-alpha.webp" alt="" aria-hidden="true"></div>
+  </div>
+  <div class="reply" data-reveal>
+    <form id="rsvp-form">
+      <div class="field"><label for="rsvp-name">Your name</label><input id="rsvp-name" name="fullName" type="text" placeholder="Full name" required></div>
+      <div class="field"><label for="rsvp-phone">Phone number</label><input id="rsvp-phone" name="phoneNumber" type="tel" placeholder="+91 ..." required></div>
+      <div class="field"><label>Will you be there?</label>
+        <div class="choice-pair" id="rsvp-choice">
+          <button class="choice" type="button" data-val="yes" aria-pressed="true">Joyfully yes</button>
+          <button class="choice" type="button" data-val="no" aria-pressed="false">Regretfully no</button>
+        </div>
+      </div>
+      <div class="field" id="rsvp-guests-field"><label for="rsvp-guests">Number of guests</label><input id="rsvp-guests" name="numberOfGuests" type="number" min="1" max="10" value="1"></div>
+      <div class="field"><label for="rsvp-message">A message for us</label><textarea id="rsvp-message" name="message" rows="3" placeholder="Your blessings & wishes..."></textarea></div>
+      <button class="reply__send" type="submit" id="rsvp-send">Send RSVP</button>
+    </form>
+    <div class="reply__thanks" id="rsvp-thanks" hidden>
+      <h3>Thank you!</h3>
+      <p>Your reply is safely with us. We cannot wait to see you there.</p>
+      <div class="share-row">
+        <a class="share-btn" id="share-wa" href="#" target="_blank" rel="noopener">Share via WhatsApp</a>
+        <button class="share-btn" type="button" id="rsvp-again">Send another response</button>
+      </div>
+    </div>
+    <div class="reply__thanks" id="rsvp-regrets" hidden>
+      <h3>You will be missed, <span id="rsvp-regrets-name">friend</span></h3>
+      <p>If your plans ever change, your seat will always be here for you. 💛</p>
+      <div class="share-row"><button class="share-btn" type="button" id="rsvp-regrets-again">Change my answer</button></div>
+    </div>
+  </div>
+  <p class="rsvp__note">This is a sample invitation, so replies are not collected. On your own invitation every RSVP arrives straight in your inbox.</p>
+</section>
+
+<!-- 8. Closing: countdown + farewell share one sky -->
+<div class="closing">
+  <img class="closing__sky" src="assets/sunset-sky.webp" alt="" aria-hidden="true" loading="lazy">
+  <div class="closing__wash"></div>
+  <section class="finale">
+    <span class="finale__lead" data-reveal>Counting down to</span>
+    <span class="finale__forever gold-text" data-reveal>Forever</span>
+    <div class="garland" data-reveal>
+      <img src="assets/countdown-garland-alpha.webp" alt="" aria-hidden="true">
+      <div class="cd" style="left:14.7%;top:55.8%"><span class="cd__num" data-cd="days">00</span><span class="cd__lab">Days</span></div>
+      <div class="cd" style="left:34.3%;top:73.1%"><span class="cd__num" data-cd="hours">00</span><span class="cd__lab">Hours</span></div>
+      <div class="cd" style="left:64.9%;top:77.8%"><span class="cd__num" data-cd="minutes">00</span><span class="cd__lab">Minutes</span></div>
+      <div class="cd" style="left:85.3%;top:62.1%"><span class="cd__num" data-cd="seconds">00</span><span class="cd__lab">Seconds</span></div>
+    </div>
+  </section>
+  <footer class="farewell">
+    <div class="lanterns" data-lanterns="6"></div>
+    <div id="wish-layer"></div>
+    <p class="farewell__lines" data-reveal>Come early. Stay late.<br>Dance badly with us.</p>
+    <button class="wish-btn" id="release-wish" type="button" data-reveal>Release a Wish Lantern</button>
+    <p class="wish-text" id="wish-text" aria-live="polite"></p>
+    <p class="farewell__sign" data-reveal>With all our love<span class="names"><span data-cfg="bride"></span> &amp; <span data-cfg="groom"></span></span>&amp; our families</p>
+    <p data-reveal><span data-cfg="weddingDateText"></span> · <span data-cfg="venueShort"></span></p>
+    <p class="farewell__credit"><span>A little piece of forever, crafted by <a href="https://einvitehub.com">E-Invite Hub</a>.</span></p>
+  </footer>
+</div>
+</main>
+
+<script>
+(function(){
+"use strict";
+const $ = (s, c) => (c||document).querySelector(s);
+const $$ = (s, c) => Array.from((c||document).querySelectorAll(s));
+
+/* config text */
+$$("[data-cfg]").forEach(el => { const v = CONFIG[el.dataset.cfg]; if (v) el.textContent = v; });
+$$("[data-cfg-href]").forEach(el => { const v = CONFIG[el.dataset.cfgHref]; if (v) el.href = v; });
+
+/* ---------- opening ---------- */
+const seal = $("#seal-screen"), film = $("#film"), video = $("#film-video");
+const music = $("#bg-music"), musicBtn = $("#music-toggle");
+let opened = false;
+function setMusic(on){
+  if (on) { music.play().catch(()=>{}); musicBtn.classList.add("is-playing"); musicBtn.classList.remove("is-muted"); musicBtn.setAttribute("aria-pressed","true"); }
+  else { music.pause(); musicBtn.classList.remove("is-playing"); musicBtn.classList.add("is-muted"); musicBtn.setAttribute("aria-pressed","false"); }
+}
+musicBtn.addEventListener("click", () => setMusic(music.paused));
+function finishOpening(){
+  if (opened) return; opened = true;
+  /* Crossfade the film out over the hero — no hard cut, no zoom snap. */
+  film.classList.add("is-out");
+  video.pause();
+  setTimeout(() => { film.classList.remove("is-on","is-out"); }, 720);
+  seal.classList.add("is-gone");
+  document.documentElement.classList.remove("is-sealed");
+  window.scrollTo(0,0);
+}
+let opening = false;
+function startOpening(){
+  if (opening || opened) return; opening = true;
+  setMusic(true);
+  const conn = navigator.connection || {};
+  if (conn.saveData || /2g/.test(conn.effectiveType || "")) { finishOpening(); return; }
+  /* Start the film FIRST, underneath the cover (film z-index < seal).
+     Only once it is actually playing do we fade the cover away over
+     it — so the hero page never flashes between cover and film. */
+  film.classList.add("is-on");
+  video.currentTime = 0;
+  const reveal = () => seal.classList.add("is-leaving");
+  video.play().then(() => setTimeout(reveal, 120)).catch(() => finishOpening());
+  setTimeout(() => { if (!opened) reveal(); }, 900); /* fallback if play() stalls */
+  setTimeout(() => {
+    seal.classList.add("is-gone"); seal.classList.remove("is-leaving");
+  }, 1450);
+}
+$("#open-invite").addEventListener("click", startOpening);
+$("#seal-screen").addEventListener("click", startOpening);
+$("#film-skip").addEventListener("click", finishOpening);
+video.addEventListener("ended", finishOpening);
+if (new URLSearchParams(location.search).has("open")) { seal.classList.add("is-gone"); document.documentElement.classList.remove("is-sealed"); opened = true; }
+
+/* ---------- fullscreen ---------- */
+$("#fs-btn").addEventListener("click", () => {
+  if (document.fullscreenElement) document.exitFullscreen().catch(()=>{});
+  else document.documentElement.requestFullscreen().catch(()=>{});
+});
+
+/* ---------- petals + lanterns ---------- */
+function fillPetals(box){
+  const n = +box.dataset.petals || 10;
+  for (let i=0;i<n;i++){
+    const p = document.createElement("span"); p.className = "petal";
+    const s = 7 + Math.random()*9;
+    p.style.cssText = `left:${Math.random()*100}%;width:${s}px;height:${s*0.72}px;--sway:${(Math.random()*70-35)}px;animation-duration:${8+Math.random()*8}s;animation-delay:${-Math.random()*10}s`;
+    box.appendChild(p);
+  }
+}
+function fillLanterns(box){
+  const n = +box.dataset.lanterns || 8;
+  for (let i=0;i<n;i++){
+    const l = document.createElement("span"); l.className = "lantern";
+    l.style.cssText = `left:${4+Math.random()*92}%;--drift:${(Math.random()*60-30)}px;animation-duration:${11+Math.random()*9}s;animation-delay:${-Math.random()*14}s`;
+    box.appendChild(l);
+  }
+}
+$$("[data-petals]").forEach(fillPetals);
+$$("[data-lanterns]").forEach(fillLanterns);
+
+/* ---------- parallax + reveals ---------- */
+const px = $$("[data-parallax]");
+addEventListener("scroll", () => {
+  const y = scrollY;
+  px.forEach(el => {
+    const k = el.dataset.parallax;
+    if (k === "content") el.style.transform = `translateY(${y*0.05}px)`;
+    if (k === "bloom") el.style.translate = `0 ${y*0.1}px`;
+  });
+}, {passive:true});
+/* Reveal animations REPEAT: every time a section scrolls into view
+   it animates in again, and it resets when it leaves — scrolling back
+   up or down replays the animation, it is never one-time-only. */
+const io = new IntersectionObserver(es => es.forEach(e => { e.target.classList.toggle("is-in", e.isIntersecting); }), {threshold:.14});
+$$("[data-reveal]").forEach(el => io.observe(el));
+
+/* ---------- events ---------- */
+const list = $("#events-list");
+CONFIG.events.forEach((ev, i) => {
+  const a = document.createElement("article"); a.className = "event"; a.setAttribute("data-reveal","");
+  a.innerHTML = `<span class="event__finial event__finial--top" aria-hidden="true"></span><span class="event__finial event__finial--bot" aria-hidden="true"></span><span class="event__hang" aria-hidden="true"><i></i><i></i><i></i></span><img class="event__art" src="${ev.art}" alt="${ev.name}" loading="lazy">
+    <h3 class="event__name">${ev.name}</h3>
+    <p class="event__when">${ev.date} · ${ev.time}</p>
+    <p class="event__venue">${ev.venue}</p>
+    <p class="event__note">${ev.note}</p>
+    <a class="map-link" href="${CONFIG.mapUrl}" target="_blank" rel="noopener">View on map</a>`;
+  list.appendChild(a); io.observe(a);
+});
+
+/* ---------- gallery ---------- */
+let gi = 0, gTimer = null;
+const photo = $("#album-photo"), cap = $("#album-caption"), dots = $("#album-dots"), thumbs = $("#album-thumbs");
+CONFIG.photos.forEach((p, i) => {
+  const d = document.createElement("button"); d.className = "album__dot"; d.type = "button"; d.setAttribute("aria-label", "Photo " + (i+1));
+  d.addEventListener("click", () => showPhoto(i, true)); dots.appendChild(d);
+  const t = document.createElement("button"); t.className = "thumb"; t.type = "button"; t.setAttribute("aria-label", "Show photo " + (i+1));
+  t.innerHTML = `<img src="${p.src}" alt="" loading="lazy">`; t.addEventListener("click", () => showPhoto(i, true)); thumbs.appendChild(t);
+});
+function showPhoto(i, manual){
+  gi = (i + CONFIG.photos.length) % CONFIG.photos.length;
+  photo.src = CONFIG.photos[gi].src; cap.textContent = CONFIG.photos[gi].caption;
+  $$(".album__dot", dots).forEach((d, j) => d.classList.toggle("is-on", j === gi));
+  $$(".thumb", thumbs).forEach((t, j) => t.classList.toggle("is-on", j === gi));
+  if (manual) restartAuto();
+}
+function restartAuto(){ clearInterval(gTimer); gTimer = setInterval(() => showPhoto(gi+1), 5000); }
+$("#album-prev").addEventListener("click", () => showPhoto(gi-1, true));
+$("#album-next").addEventListener("click", () => showPhoto(gi+1, true));
+showPhoto(0); restartAuto();
+const lb = $("#lightbox");
+$("#album-stage").addEventListener("click", e => {
+  if (e.target.closest(".album__arrow")) return;
+  $("#lb-img").src = CONFIG.photos[gi].src; $("#lb-cap").textContent = CONFIG.photos[gi].caption;
+  lb.classList.add("is-on");
+});
+$("#lb-close").addEventListener("click", () => lb.classList.remove("is-on"));
+lb.addEventListener("click", e => { if (e.target === lb) lb.classList.remove("is-on"); });
+
+/* ---------- countdown ---------- */
+const target = new Date(CONFIG.weddingISO).getTime();
+const cells = {}; $$("[data-cd]").forEach(el => cells[el.dataset.cd] = el);
+function tick(){
+  let diff = Math.max(0, target - Date.now());
+  const d = Math.floor(diff/864e5), h = Math.floor(diff/36e5)%24, m = Math.floor(diff/6e4)%60, s = Math.floor(diff/1e3)%60;
+  const pad = n => String(n).padStart(2,"0");
+  cells.days.textContent = pad(d); cells.hours.textContent = pad(h); cells.minutes.textContent = pad(m); cells.seconds.textContent = pad(s);
+}
+tick(); setInterval(tick, 1000);
+
+/* ---------- save the date → Google Calendar ----------
+   One tap opens Google Calendar with the wedding pre-filled
+   (title, date & time in UTC, venue) — the guest just taps Save. */
+$("#save-date").addEventListener("click", e => {
+  e.preventDefault();
+  const start = new Date(CONFIG.weddingISO);
+  const end = new Date(start.getTime() + 3*36e5); /* a 3-hour celebration block */
+  const fmt = d => d.toISOString().replace(/[-:]/g,"").replace(/\.\d{3}/,"");
+  const url = "https://calendar.google.com/calendar/render?action=TEMPLATE"
+    + "&text=" + encodeURIComponent(CONFIG.bride + " & " + CONFIG.groom + "'s Wedding")
+    + "&dates=" + fmt(start) + "/" + fmt(end)
+    + "&details=" + encodeURIComponent("Together with our families, we invite you to celebrate with us. " + CONFIG.weddingDateText + " — " + CONFIG.venueShort)
+    + "&location=" + encodeURIComponent(CONFIG.venue);
+  window.open(url, "_blank", "noopener");
+});
+
+/* ---------- RSVP (sample: front-end only) ---------- */
+let attending = "yes";
+$$("#rsvp-choice .choice").forEach(b => b.addEventListener("click", () => {
+  attending = b.dataset.val;
+  $$("#rsvp-choice .choice").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+  $("#rsvp-guests-field").style.display = attending === "yes" ? "" : "none";
+}));
+$("#share-wa").href = "https://wa.me/?text=" + encodeURIComponent(CONFIG.bride + " & " + CONFIG.groom + " — " + CONFIG.weddingDateText + ", " + CONFIG.venueShort + " " + location.href);
+$("#rsvp-form").addEventListener("submit", e => {
+  e.preventDefault();
+  const name = $("#rsvp-name").value.trim().split(" ")[0] || "friend";
+  $("#rsvp-form").hidden = true;
+  if (attending === "yes") $("#rsvp-thanks").hidden = false;
+  else { $("#rsvp-regrets-name").textContent = name; $("#rsvp-regrets").hidden = false; }
+});
+$("#rsvp-again").addEventListener("click", () => { $("#rsvp-thanks").hidden = true; $("#rsvp-form").hidden = false; });
+$("#rsvp-regrets-again").addEventListener("click", () => { $("#rsvp-regrets").hidden = true; $("#rsvp-form").hidden = false; });
+
+/* ---------- wish lanterns ---------- */
+let wi = 0;
+$("#release-wish").addEventListener("click", () => {
+  const layer = $("#wish-layer");
+  const l = document.createElement("span"); l.className = "wish-lantern";
+  l.style.left = (38 + Math.random()*24) + "%"; layer.appendChild(l);
+  setTimeout(() => l.remove(), 7200);
+  const t = $("#wish-text");
+  t.textContent = CONFIG.wishes[wi++ % CONFIG.wishes.length];
+  t.classList.add("is-on"); setTimeout(() => t.classList.remove("is-on"), 5200);
+});
+})();
+</script>
+</body>
+</html>
