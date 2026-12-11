@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   ClipboardList,
-  ExternalLink,
   FileText,
   FolderKanban,
   Globe,
@@ -82,6 +81,7 @@ export function AdminPage({
   publicSettings?: WebsiteSettings;
   onPublicRefresh?: () => Promise<void>;
 }) {
+  const navigate = useNavigate();
   const [authStatus, setAuthStatus] = useState<AuthStatus | null>(null);
   const [adminUser, setAdminUser] = useState<{ email: string; role: string } | null>(null);
   const [storageMode, setStorageMode] = useState('supabase');
@@ -201,6 +201,13 @@ export function AdminPage({
     await logoutAdmin();
     setAdminUser(null);
     setAuthPassword('');
+  };
+
+  const handleLogoutAndOpenSite = async () => {
+    await logoutAdmin();
+    setAdminUser(null);
+    setAuthPassword('');
+    navigate('/');
   };
 
   if (authLoading) {
@@ -370,15 +377,13 @@ export function AdminPage({
           <div className="p-4 border-t border-[#E5E1DA] space-y-2 text-xs">
             <div className="text-[#5C5852] truncate">{adminUser.email}</div>
             <div className="flex items-center justify-between gap-2">
-              <Link
-                to="/"
-                target="_blank"
-                rel="noopener noreferrer"
+              <button
+                type="button"
+                onClick={handleLogoutAndOpenSite}
                 className="inline-flex items-center gap-1 text-[#8C6D32] hover:underline"
               >
-                <span>View Site</span>
-                <ExternalLink className="w-3 h-3" />
-              </Link>
+                <span>Sign Out &amp; View Site</span>
+              </button>
               <button
                 type="button"
                 onClick={handleLogout}
@@ -448,15 +453,14 @@ export function AdminPage({
             </div>
 
             <div className="flex items-center gap-2.5 shrink-0">
-              <Link
-                to="/"
-                target="_blank"
-                rel="noopener noreferrer"
+              <button
+                type="button"
+                onClick={handleLogout}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-[#E5E1DA] rounded-lg hover:bg-[#F3F1ED] whitespace-nowrap"
               >
-                <span>Open Website</span>
-                <ExternalLink className="w-3.5 h-3.5" />
-              </Link>
+                <LogOut className="w-3.5 h-3.5 text-[#5C1E2E]" />
+                <span>Sign Out</span>
+              </button>
             </div>
           </header>
 

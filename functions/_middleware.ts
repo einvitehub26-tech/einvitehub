@@ -145,6 +145,10 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           // Keep default metadata
         }
       }
+    } else if (reqPath !== '/') {
+      title = 'Page Not Found | E-Invite Hub';
+      description = 'The requested page could not be found on E-Invite Hub.';
+      robots = 'noindex, nofollow';
     }
 
     const canonical = `${canonicalBase}${reqPath === '/' ? '/' : reqPath}`;
