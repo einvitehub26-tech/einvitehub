@@ -23,7 +23,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     'Allow: /',
     'Disallow: /admnrfq',
     'Disallow: /api/',
-    'Disallow: /invite/',
+    'Disallow: /i/',
     'Disallow: /live-demo/',
     '',
     `Sitemap: ${base}/sitemap.xml`,

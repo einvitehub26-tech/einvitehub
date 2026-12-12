@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Check,
   Copy,
@@ -6,6 +6,7 @@ import {
   ExternalLink,
   MessageCircle,
   Plus,
+  RefreshCw,
   Trash2,
   Users,
   X,
@@ -15,7 +16,10 @@ import {
   buildCustomerInvitationPath,
   buildWhatsAppUrl,
   formatPrice,
+  generateInvitationCode,
   slugify,
+  splitInvitationSlug,
+  toTimeInputValue,
 } from '../../lib/utils';
 import {
   ORDER_STATUSES,
@@ -50,6 +54,69 @@ function isCoupleEvent(eventType: string): boolean {
   );
 }
 
+interface TemplateEventPreset {
+  title: string;
+  time: string;
+  note: string;
+}
+
+const PALACE_STORY_EVENTS: TemplateEventPreset[] = [
+  { title: 'Mehendi', time: '16:00', note: 'Greens & florals encouraged' },
+  { title: 'Haldi', time: '10:00', note: 'Yellow & ivory tones' },
+  { title: 'Sangeet', time: '19:30', note: 'An evening of music and performances' },
+  { title: 'Shaadi', time: '18:30', note: 'Festive Indian — pastels, ivory & gold' },
+  { title: 'Reception', time: '19:30', note: 'Candlelit dinner and celebration' },
+];
+
+const ROYAL_IVORY_EVENTS: TemplateEventPreset[] = [
+  { title: 'Welcome High Tea & Mehndi', time: '16:00', note: 'Courtyard celebration' },
+  { title: 'Wedding Ceremony & Vows', time: '11:00', note: 'Morning ceremony' },
+  { title: 'Grand Candlelight Reception', time: '19:30', note: 'Dinner & celebration' },
+];
+
+const NIKAH_EVENTS: TemplateEventPreset[] = [
+  { title: 'Mehndi', time: '18:00', note: 'Traditional evening gathering' },
+  { title: 'Nikah', time: '11:30', note: 'Sacred Nikah ceremony' },
+  { title: 'Baraat', time: '18:30', note: 'Welcome of the groom & family' },
+  { title: 'Walima', time: '19:30', note: 'Wedding banquet & reception' },
+];
+
+const ENGAGEMENT_EVENTS: TemplateEventPreset[] = [
+  { title: 'Ring Ceremony', time: '18:00', note: 'Exchange of rings & blessings' },
+  { title: 'Cocktail Evening', time: '19:30', note: 'Music & celebration' },
+  { title: 'Engagement Dinner', time: '20:30', note: 'Family dinner & toast' },
+];
+
+const CELEBRATION_EVENTS: TemplateEventPreset[] = [
+  { title: 'Welcome Gathering', time: '17:30', note: 'Arrival & refreshments' },
+  { title: 'Main Celebration', time: '19:00', note: 'Ceremony & festivities' },
+  { title: 'Dinner & Toast', time: '20:30', note: 'Dinner with family & friends' },
+];
+
+function getTemplateAvailableEvents(
+  eventType: string,
+  demo?: DemoTemplate,
+  publishedUrl?: string
+): { label: string; events: TemplateEventPreset[] } {
+  const combinedUrl = `${demo?.preview_url || ''} ${publishedUrl || ''}`.toLowerCase();
+  if (combinedUrl.includes('palace-story')) {
+    return { label: 'Palace Story Template Events', events: PALACE_STORY_EVENTS };
+  }
+  if (demo?.demo_code === 'WED001' || combinedUrl.includes('live-demo')) {
+    return { label: `${demo?.name || 'Template'} Events`, events: ROYAL_IVORY_EVENTS };
+  }
+  if (eventType === 'Muslim / Nikah') {
+    return { label: 'Muslim / Nikah Ceremony Events', events: NIKAH_EVENTS };
+  }
+  if (eventType === 'Engagement') {
+    return { label: 'Engagement Events', events: ENGAGEMENT_EVENTS };
+  }
+  if (isCoupleEvent(eventType)) {
+    return { label: 'Wedding Template Events', events: PALACE_STORY_EVENTS };
+  }
+  return { label: `${eventType} Events`, events: CELEBRATION_EVENTS };
+}
+
 function defaultExpiryDate(): string {
   return new Date(Date.now() + 365 * 86400000).toISOString().slice(0, 10);
 }
@@ -78,6 +145,8 @@ export function AdminInvitationsSection({
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [rsvpModalInv, setRsvpModalInv] = useState<CustomerInvitation | null>(null);
   const [rsvps, setRsvps] = useState<RSVPResponse[]>([]);
+  const [showEventPicker, setShowEventPicker] = useState(false);
+  const slugRetryCountRef = useRef(0);
   const [slugCheck, setSlugCheck] = useState<{
     checking: boolean;
     available: boolean | null;
@@ -93,6 +162,14 @@ export function AdminInvitationsSection({
     event_type: 'Wedding',
     event_title: '',
     couple_or_person_names: '',
+    partner_one_name: '',
+    partner_two_name: '',
+    partner_one_parents: '',
+    partner_two_parents: '',
+    slug_base: '',
+    slug_code: '',
+    slug_manual: false,
+    slug_base_manual: false,
     slug: '',
     event_date: '',
     event_time: '',
@@ -128,6 +205,9 @@ export function AdminInvitationsSection({
 
   const openCreate = () => {
     const firstDemo = demos[0];
+    const initialCode = generateInvitationCode(6);
+    slugRetryCountRef.current = 0;
+    setShowEventPicker(false);
     setForm({
       id: '',
       demo_id: firstDemo?.id || '',
@@ -137,6 +217,14 @@ export function AdminInvitationsSection({
       event_type: 'Wedding',
       event_title: '',
       couple_or_person_names: '',
+      partner_one_name: '',
+      partner_two_name: '',
+      partner_one_parents: '',
+      partner_two_parents: '',
+      slug_base: '',
+      slug_code: initialCode,
+      slug_manual: false,
+      slug_base_manual: false,
       slug: '',
       event_date: '',
       event_time: '',
@@ -169,6 +257,13 @@ export function AdminInvitationsSection({
   };
 
   const openEdit = (inv: CustomerInvitation) => {
+    const split = splitInvitationSlug(inv.slug);
+    const ed = inv.event_details || {};
+    const parsedNames = String(inv.couple_or_person_names || '')
+      .split(/\s*(?:&|\band\b)\s*/i)
+      .filter(Boolean);
+    slugRetryCountRef.current = 0;
+    setShowEventPicker(false);
     setForm({
       id: inv.id,
       demo_id: inv.demo_id || '',
@@ -178,15 +273,26 @@ export function AdminInvitationsSection({
       event_type: inv.event_type || 'Wedding',
       event_title: inv.event_title || '',
       couple_or_person_names: inv.couple_or_person_names || '',
+      partner_one_name: ed.partner_one_name || parsedNames[0] || '',
+      partner_two_name: ed.partner_two_name || parsedNames[1] || '',
+      partner_one_parents: ed.partner_one_parents || '',
+      partner_two_parents: ed.partner_two_parents || '',
+      slug_base: split.names,
+      slug_code: split.code,
+      slug_manual: true,
+      slug_base_manual: true,
       slug: inv.slug || '',
-      event_date: inv.event_details?.event_date || '',
-      event_time: inv.event_details?.event_time || '',
-      greeting_line: inv.event_details?.greeting_line || '',
-      invitation_message: inv.event_details?.invitation_message || '',
-      host_names: inv.event_details?.host_names || '',
-      family_details: inv.event_details?.family_details || '',
-      dress_code: inv.event_details?.dress_code || '',
-      schedule: inv.event_details?.schedule || [],
+      event_date: ed.event_date || '',
+      event_time: toTimeInputValue(ed.event_time) || ed.event_time || '',
+      greeting_line: ed.greeting_line || '',
+      invitation_message: ed.invitation_message || '',
+      host_names: ed.host_names || '',
+      family_details: ed.family_details || '',
+      dress_code: ed.dress_code || '',
+      schedule: (ed.schedule || []).map((s) => ({
+        ...s,
+        time: toTimeInputValue(s.time) || s.time || '',
+      })),
       venue_name: inv.venue_details?.venue_name || '',
       address: inv.venue_details?.address || '',
       city: inv.venue_details?.city || '',
@@ -210,21 +316,61 @@ export function AdminInvitationsSection({
   };
 
   useEffect(() => {
-    if (!editing || !form.slug.trim()) return;
+    if (!editing || !form.slug.trim()) {
+      setSlugCheck({ checking: false, available: null, suggestions: [] });
+      return;
+    }
+    let active = true;
     const timer = setTimeout(async () => {
       setSlugCheck((s) => ({ ...s, checking: true }));
       try {
         const res = await adminApi.checkInvitationSlug(form.slug, form.id || undefined);
+        if (!active) return;
+        if (!res.available && !form.id && !form.slug_manual && form.slug_base && slugRetryCountRef.current < 10) {
+          slugRetryCountRef.current += 1;
+          const nextCode = generateInvitationCode(6);
+          setForm((f) => ({
+            ...f,
+            slug_code: nextCode,
+            slug: f.slug_base ? `${f.slug_base}-${nextCode}` : '',
+          }));
+          return;
+        }
         setSlugCheck({ checking: false, available: res.available, suggestions: res.suggestions });
       } catch {
-        setSlugCheck({ checking: false, available: null, suggestions: [] });
+        if (active) {
+          setSlugCheck({ checking: false, available: null, suggestions: [] });
+        }
       }
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [editing, form.slug, form.id]);
+    }, 280);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [editing, form.slug, form.id, form.slug_manual, form.slug_base]);
 
   const handleSave = async (e: React.FormEvent, nextStatus?: InvitationStatus) => {
     e.preventDefault();
+    const coupleMode = isCoupleEvent(form.event_type);
+    const composedNames = coupleMode
+      ? [form.partner_one_name.trim(), form.partner_two_name.trim()].filter(Boolean).join(' & ')
+      : form.couple_or_person_names.trim();
+
+    if (!composedNames) {
+      notify(coupleMode ? 'Both couple names are required.' : 'Honoree / Celebration names are required.', 'error');
+      return;
+    }
+
+    const baseFromForm = form.slug_base || slugify(composedNames);
+    const finalSlug = slugify(
+      form.slug || (baseFromForm ? `${baseFromForm}-${form.slug_code || generateInvitationCode(6)}` : '')
+    );
+    const lastHyphen = finalSlug.lastIndexOf('-');
+    if (!finalSlug || lastHyphen <= 0 || lastHyphen >= finalSlug.length - 1) {
+      notify('URL slug must be in <names>-<code> format (e.g. rahul-priya-sdf52a).', 'error');
+      return;
+    }
+
     setSaving(true);
     try {
       const selectedDemo = demos.find((d) => d.id === form.demo_id);
@@ -235,13 +381,17 @@ export function AdminInvitationsSection({
         customer_contact: form.customer_contact,
         event_type: form.event_type,
         event_title: form.event_title || `${form.event_type} Celebration`,
-        couple_or_person_names: form.couple_or_person_names,
-        slug: form.slug || slugify(form.couple_or_person_names),
+        couple_or_person_names: composedNames,
+        slug: finalSlug,
         event_details: {
           event_date: form.event_date,
           event_time: form.event_time,
           greeting_line: form.greeting_line,
           invitation_message: form.invitation_message,
+          partner_one_name: coupleMode ? form.partner_one_name.trim() : undefined,
+          partner_two_name: coupleMode ? form.partner_two_name.trim() : undefined,
+          partner_one_parents: coupleMode ? form.partner_one_parents.trim() : undefined,
+          partner_two_parents: coupleMode ? form.partner_two_parents.trim() : undefined,
           host_names: form.host_names,
           family_details: form.family_details,
           dress_code: form.dress_code,
@@ -298,7 +448,7 @@ export function AdminInvitationsSection({
   };
 
   const handleCopyLink = async (inv: CustomerInvitation) => {
-    const path = buildCustomerInvitationPath(inv.slug, inv.demo_code_snapshot);
+    const path = buildCustomerInvitationPath(inv.slug);
     const fullUrl = `${canonicalDomain}${path}`;
     try {
       await navigator.clipboard.writeText(fullUrl);
@@ -320,14 +470,43 @@ export function AdminInvitationsSection({
     }
   };
 
-  const addScheduleRow = () => {
+  const addScheduleRow = (preset?: TemplateEventPreset) => {
     setForm((f) => ({
       ...f,
       schedule: [
         ...f.schedule,
-        { id: String(Date.now()), title: '', date: f.event_date, time: '', venue: f.venue_name },
+        {
+          id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          title: preset?.title || '',
+          date: f.event_date,
+          time: preset?.time || '',
+          venue: f.venue_name,
+          description: preset?.note || '',
+        },
       ],
     }));
+    setShowEventPicker(false);
+  };
+
+  const addAllTemplateEvents = (presets: TemplateEventPreset[]) => {
+    setForm((f) => {
+      const existing = new Set(f.schedule.map((item) => item.title.trim().toLowerCase()));
+      const additions = presets
+        .filter((p) => !existing.has(p.title.toLowerCase()))
+        .map((p, i) => ({
+          id: `${Date.now()}-${i}`,
+          title: p.title,
+          date: f.event_date,
+          time: p.time,
+          venue: f.venue_name,
+          description: p.note,
+        }));
+      return {
+        ...f,
+        schedule: [...f.schedule, ...additions],
+      };
+    });
+    setShowEventPicker(false);
   };
 
   const handleGalleryUpload = async (file: File) => {
@@ -342,10 +521,19 @@ export function AdminInvitationsSection({
 
   if (editing) {
     const coupleMode = isCoupleEvent(form.event_type);
-    const previewPath = buildCustomerInvitationPath(
-      form.slug || 'event-slug',
-      form.demo_code_snapshot || 'BESPOKE'
+    const selectedDemo = demos.find((d) => d.id === form.demo_id);
+    const availableTemplate = getTemplateAvailableEvents(
+      form.event_type,
+      selectedDemo,
+      form.published_url
     );
+    const previewSlug =
+      form.slug ||
+      (form.slug_base
+        ? `${form.slug_base}-${form.slug_code || 'xxxxxx'}`
+        : `rahul-priya-${form.slug_code || 'sdf52a'}`);
+    const previewPath = buildCustomerInvitationPath(previewSlug);
+    const previewFullUrl = `${canonicalDomain}${previewPath}`;
 
     return (
       <div className="bg-white border border-[#E5E1DA] rounded-xl p-6">
@@ -355,7 +543,8 @@ export function AdminInvitationsSection({
               {form.id ? `Edit Invitation: ${form.couple_or_person_names}` : 'Create Personalized Customer Invitation'}
             </h2>
             <p className="text-xs text-[#5C5852] mt-0.5">
-              Final URL preview: <span className="font-mono-tabular text-[#191816]">{canonicalDomain}{previewPath}</span>
+              Final short link preview:{' '}
+              <span className="font-mono-tabular text-[#191816]">{previewFullUrl}</span>
             </p>
           </div>
           <button type="button" onClick={() => setEditing(false)} className="p-2 text-[#5C5852]">
@@ -388,7 +577,7 @@ export function AdminInvitationsSection({
                 type="text"
                 value={form.customer_contact}
                 onChange={(e) => setForm((f) => ({ ...f, customer_contact: e.target.value }))}
-                placeholder="Private contact number"
+                placeholder="e.g. +91 98765 43210 (receives guest RSVPs)"
                 className="w-full px-3.5 py-2.5 text-sm border border-[#E5E1DA] rounded-lg"
               />
             </div>
@@ -420,8 +609,8 @@ export function AdminInvitationsSection({
             </div>
           </div>
 
-          {/* Event Type, Names & Unique Slug */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {/* Celebration Type & Event Title */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-medium text-[#5C5852] mb-1">
                 Celebration Type *
@@ -441,27 +630,6 @@ export function AdminInvitationsSection({
 
             <div>
               <label className="block text-xs font-medium text-[#5C5852] mb-1">
-                {coupleMode ? 'Couple Names *' : 'Honoree / Celebration Names *'}
-              </label>
-              <input
-                type="text"
-                required
-                value={form.couple_or_person_names}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  setForm((f) => ({
-                    ...f,
-                    couple_or_person_names: val,
-                    slug: f.id ? f.slug : slugify(val),
-                  }));
-                }}
-                placeholder={coupleMode ? 'e.g. Rahul & Priya' : 'e.g. Aarav’s 1st Birthday'}
-                className="w-full px-3.5 py-2.5 text-sm border border-[#E5E1DA] rounded-lg"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-[#5C5852] mb-1">
                 Event Title / Subtitle
               </label>
               <input
@@ -474,27 +642,232 @@ export function AdminInvitationsSection({
             </div>
           </div>
 
-          {/* Unique Slug Checker */}
-          <div className="p-4 rounded-xl bg-[#FAF9F7] border border-[#E5E1DA] space-y-2">
+          {/* Separate Couple Names & Parents Names (or Honoree Name for non-couple events) */}
+          {coupleMode ? (
+            <div className="p-4 rounded-xl bg-[#FAF9F7] border border-[#E5E1DA] space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-medium text-[#5C5852] mb-1">
+                    Bride / Partner 1 Name *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={form.partner_one_name}
+                    onChange={(e) => {
+                      const p1 = e.target.value;
+                      setForm((f) => {
+                        const composed = [p1.trim(), f.partner_two_name.trim()]
+                          .filter(Boolean)
+                          .join(' & ');
+                        const autoBase = !f.id && !f.slug_base_manual && !f.slug_manual ? slugify(composed) : f.slug_base;
+                        return {
+                          ...f,
+                          partner_one_name: p1,
+                          couple_or_person_names: composed,
+                          slug_base: autoBase,
+                          slug:
+                            !f.id && !f.slug_manual
+                              ? autoBase
+                                ? `${autoBase}-${f.slug_code}`
+                                : ''
+                              : f.slug,
+                        };
+                      });
+                    }}
+                    placeholder="e.g. Priya"
+                    className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#E5E1DA] rounded-lg"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-[#5C5852] mb-1">
+                    Bride / Partner 1 Parents Name
+                  </label>
+                  <input
+                    type="text"
+                    value={form.partner_one_parents}
+                    onChange={(e) => setForm((f) => ({ ...f, partner_one_parents: e.target.value }))}
+                    placeholder="e.g. D/O Mr. Rajesh & Mrs. Sunita Sharma"
+                    className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#E5E1DA] rounded-lg"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-medium text-[#5C5852] mb-1">
+                    Groom / Partner 2 Name *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={form.partner_two_name}
+                    onChange={(e) => {
+                      const p2 = e.target.value;
+                      setForm((f) => {
+                        const composed = [f.partner_one_name.trim(), p2.trim()]
+                          .filter(Boolean)
+                          .join(' & ');
+                        const autoBase = !f.id && !f.slug_base_manual && !f.slug_manual ? slugify(composed) : f.slug_base;
+                        return {
+                          ...f,
+                          partner_two_name: p2,
+                          couple_or_person_names: composed,
+                          slug_base: autoBase,
+                          slug:
+                            !f.id && !f.slug_manual
+                              ? autoBase
+                                ? `${autoBase}-${f.slug_code}`
+                                : ''
+                              : f.slug,
+                        };
+                      });
+                    }}
+                    placeholder="e.g. Rahul"
+                    className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#E5E1DA] rounded-lg"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-[#5C5852] mb-1">
+                    Groom / Partner 2 Parents Name
+                  </label>
+                  <input
+                    type="text"
+                    value={form.partner_two_parents}
+                    onChange={(e) => setForm((f) => ({ ...f, partner_two_parents: e.target.value }))}
+                    placeholder="e.g. S/O Mr. Arvind & Mrs. Kavita Mehta"
+                    className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#E5E1DA] rounded-lg"
+                  />
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div>
+              <label className="block text-xs font-medium text-[#5C5852] mb-1">
+                Honoree / Celebration Names *
+              </label>
+              <input
+                type="text"
+                required
+                value={form.couple_or_person_names}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setForm((f) => {
+                    const autoBase =
+                      !f.id && !f.slug_base_manual && !f.slug_manual ? slugify(val) : f.slug_base;
+                    return {
+                      ...f,
+                      couple_or_person_names: val,
+                      slug_base: autoBase,
+                      slug:
+                        !f.id && !f.slug_manual
+                          ? autoBase
+                            ? `${autoBase}-${f.slug_code}`
+                            : ''
+                          : f.slug,
+                    };
+                  });
+                }}
+                placeholder="e.g. Aarav’s 1st Birthday"
+                className="w-full px-3.5 py-2.5 text-sm border border-[#E5E1DA] rounded-lg"
+              />
+            </div>
+          )}
+
+          {/* Unique Slug Generator & Checker */}
+          <div className="p-4 rounded-xl bg-[#FAF9F7] border border-[#E5E1DA] space-y-3">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
-              <div>
-                <label className="block text-xs font-medium text-[#5C5852] mb-1">
-                  Unique URL Slug *
-                </label>
+              {!form.id && (
+                <div>
+                  <label className="block text-xs font-medium text-[#5C5852] mb-1">
+                    URL Name Part (Auto-appends 6-char code)
+                  </label>
+                  <input
+                    type="text"
+                    value={form.slug_base}
+                    onChange={(e) => {
+                      const base = slugify(e.target.value);
+                      slugRetryCountRef.current = 0;
+                      setForm((f) => ({
+                        ...f,
+                        slug_base: base,
+                        slug_base_manual: true,
+                        slug_manual: false,
+                        slug: base ? `${base}-${f.slug_code}` : '',
+                      }));
+                    }}
+                    placeholder="rahul-priya"
+                    className="w-full px-3.5 py-2 text-sm font-mono-tabular bg-white border border-[#E5E1DA] rounded-lg"
+                  />
+                </div>
+              )}
+
+              <div className={form.id ? 'md:col-span-2' : ''}>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-xs font-medium text-[#5C5852]">
+                    Final Saved Slug (Editable) *
+                  </label>
+                  {!form.id && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const newCode = generateInvitationCode(6);
+                        slugRetryCountRef.current = 0;
+                        setForm((f) => {
+                          const base =
+                            f.slug_base ||
+                            splitInvitationSlug(f.slug || slugify(f.couple_or_person_names)).names;
+                          return {
+                            ...f,
+                            slug_base: base,
+                            slug_code: newCode,
+                            slug_manual: false,
+                            slug: base ? `${base}-${newCode}` : '',
+                          };
+                        });
+                      }}
+                      className="inline-flex items-center gap-1 text-[11px] font-medium text-[#5C1E2E] hover:underline"
+                    >
+                      <RefreshCw className="w-3 h-3" />
+                      <span>New Random Code</span>
+                    </button>
+                  )}
+                </div>
                 <input
                   type="text"
                   required
                   value={form.slug}
-                  onChange={(e) => setForm((f) => ({ ...f, slug: slugify(e.target.value) }))}
-                  placeholder="rahul-weds-priya"
+                  onChange={(e) => {
+                    const manual = slugify(e.target.value);
+                    const parts = splitInvitationSlug(manual);
+                    setForm((f) => ({
+                      ...f,
+                      slug_manual: true,
+                      slug: manual,
+                      slug_base: parts.names,
+                      slug_code: parts.code,
+                    }));
+                  }}
+                  placeholder="rahul-priya-sdf52a"
                   className="w-full px-3.5 py-2 text-sm font-mono-tabular bg-white border border-[#E5E1DA] rounded-lg"
                 />
               </div>
-              <div className="text-xs pb-2">
+            </div>
+
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1 border-t border-[#E5E1DA]/70 text-xs">
+              <div className="text-[#5C5852]">
+                Final short link:{' '}
+                <span className="font-mono-tabular font-medium text-[#191816] select-all">
+                  {previewFullUrl}
+                </span>
+              </div>
+              <div>
                 {slugCheck.checking ? (
                   <span className="text-[#5C5852]">Checking availability...</span>
                 ) : slugCheck.available === true ? (
-                  <span className="text-emerald-700 font-medium">Slug is available</span>
+                  <span className="text-emerald-700 font-medium">Unique slug available</span>
                 ) : slugCheck.available === false ? (
                   <div className="text-red-700">
                     <span>Slug already taken. Suggestions: </span>
@@ -502,7 +875,15 @@ export function AdminInvitationsSection({
                       <button
                         key={s}
                         type="button"
-                        onClick={() => setForm((f) => ({ ...f, slug: s }))}
+                        onClick={() => {
+                          const parts = splitInvitationSlug(s);
+                          setForm((f) => ({
+                            ...f,
+                            slug: s,
+                            slug_base: parts.names,
+                            slug_code: parts.code,
+                          }));
+                        }}
                         className="underline font-mono-tabular mr-2 text-[#191816]"
                       >
                         {s}
@@ -528,11 +909,10 @@ export function AdminInvitationsSection({
             <div>
               <label className="block text-xs font-medium text-[#5C5852] mb-1">Event Time</label>
               <input
-                type="text"
-                value={form.event_time}
+                type="time"
+                value={toTimeInputValue(form.event_time) || form.event_time}
                 onChange={(e) => setForm((f) => ({ ...f, event_time: e.target.value }))}
-                placeholder="e.g. 6:30 PM Onwards"
-                className="w-full px-3.5 py-2.5 text-sm border border-[#E5E1DA] rounded-lg"
+                className="w-full px-3.5 py-2.5 text-sm border border-[#E5E1DA] rounded-lg bg-white"
               />
             </div>
             <div>
@@ -570,13 +950,13 @@ export function AdminInvitationsSection({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-medium text-[#5C5852] mb-1">
-                {coupleMode ? 'Parents / Hosts' : 'Hosted By'}
+                {coupleMode ? 'Additional Hosts (Optional)' : 'Hosted By'}
               </label>
               <input
                 type="text"
                 value={form.host_names}
                 onChange={(e) => setForm((f) => ({ ...f, host_names: e.target.value }))}
-                placeholder="Names of parents or hosts"
+                placeholder={coupleMode ? 'Additional host names if any' : 'Names of parents or hosts'}
                 className="w-full px-3.5 py-2.5 text-sm border border-[#E5E1DA] rounded-lg"
               />
             </div>
@@ -608,19 +988,71 @@ export function AdminInvitationsSection({
 
           {/* Ceremony / Event Schedule */}
           <div className="p-4 rounded-xl bg-[#FAF9F7] border border-[#E5E1DA] space-y-3">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="font-sans text-sm font-semibold text-[#191816]">
                 {coupleMode ? 'Ceremony & Event Schedule' : 'Event Schedule (Optional)'}
               </h3>
               <button
                 type="button"
-                onClick={addScheduleRow}
+                onClick={() => setShowEventPicker((v) => !v)}
                 className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium bg-white border border-[#E5E1DA] rounded-md hover:bg-[#F3F1ED]"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Add Event</span>
               </button>
             </div>
+
+            {showEventPicker && (
+              <div className="p-3.5 rounded-lg bg-white border border-[#E2D8C8] space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#5E544C]">
+                    {availableTemplate.label}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => addAllTemplateEvents(availableTemplate.events)}
+                      className="px-2.5 py-1 text-[11px] font-medium text-[#5C1E2E] bg-[#FAF6F0] border border-[#DED5C8] rounded hover:bg-[#F2ECE2]"
+                    >
+                      Add All Template Events
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => addScheduleRow()}
+                      className="px-2.5 py-1 text-[11px] font-medium text-[#191816] bg-white border border-[#E5E1DA] rounded hover:bg-[#F3F1ED]"
+                    >
+                      + Custom Blank Event
+                    </button>
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                  {availableTemplate.events.map((preset) => {
+                    const alreadyAdded = form.schedule.some(
+                      (item) => item.title.trim().toLowerCase() === preset.title.toLowerCase()
+                    );
+                    return (
+                      <button
+                        key={preset.title}
+                        type="button"
+                        onClick={() => addScheduleRow(preset)}
+                        className="text-left p-2.5 rounded-lg border border-[#E5E1DA] hover:border-[#5C1E2E] hover:bg-[#FAF6F0]/60 transition-colors"
+                      >
+                        <div className="flex items-center justify-between gap-1.5">
+                          <span className="text-xs font-semibold text-[#191816]">{preset.title}</span>
+                          {alreadyAdded && (
+                            <span className="text-[10px] font-medium text-emerald-700">Added</span>
+                          )}
+                        </div>
+                        {preset.note && (
+                          <p className="text-[11px] text-[#5C5852] mt-0.5 line-clamp-1">{preset.note}</p>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             {form.schedule.map((item, idx) => (
               <div
                 key={item.id || idx}
@@ -628,14 +1060,14 @@ export function AdminInvitationsSection({
               >
                 <input
                   type="text"
-                  placeholder="Event name (e.g. Nikah / Reception)"
+                  placeholder="Event name (e.g. Mehendi / Shaadi)"
                   value={item.title}
                   onChange={(e) => {
                     const next = [...form.schedule];
                     next[idx] = { ...next[idx], title: e.target.value };
                     setForm((f) => ({ ...f, schedule: next }));
                   }}
-                  className="sm:col-span-4 px-2.5 py-1.5 text-xs border border-[#E5E1DA] rounded"
+                  className="sm:col-span-3 px-2.5 py-1.5 text-xs border border-[#E5E1DA] rounded"
                 />
                 <input
                   type="date"
@@ -645,18 +1077,17 @@ export function AdminInvitationsSection({
                     next[idx] = { ...next[idx], date: e.target.value };
                     setForm((f) => ({ ...f, schedule: next }));
                   }}
-                  className="sm:col-span-3 px-2.5 py-1.5 text-xs border border-[#E5E1DA] rounded"
+                  className="sm:col-span-2 px-2.5 py-1.5 text-xs border border-[#E5E1DA] rounded"
                 />
                 <input
-                  type="text"
-                  placeholder="Time"
-                  value={item.time}
+                  type="time"
+                  value={toTimeInputValue(item.time) || item.time}
                   onChange={(e) => {
                     const next = [...form.schedule];
                     next[idx] = { ...next[idx], time: e.target.value };
                     setForm((f) => ({ ...f, schedule: next }));
                   }}
-                  className="sm:col-span-2 px-2.5 py-1.5 text-xs border border-[#E5E1DA] rounded"
+                  className="sm:col-span-2 px-2.5 py-1.5 text-xs border border-[#E5E1DA] rounded bg-white"
                 />
                 <input
                   type="text"
@@ -665,6 +1096,17 @@ export function AdminInvitationsSection({
                   onChange={(e) => {
                     const next = [...form.schedule];
                     next[idx] = { ...next[idx], venue: e.target.value };
+                    setForm((f) => ({ ...f, schedule: next }));
+                  }}
+                  className="sm:col-span-2 px-2.5 py-1.5 text-xs border border-[#E5E1DA] rounded"
+                />
+                <input
+                  type="text"
+                  placeholder="Note / Dress code"
+                  value={item.description || ''}
+                  onChange={(e) => {
+                    const next = [...form.schedule];
+                    next[idx] = { ...next[idx], description: e.target.value };
                     setForm((f) => ({ ...f, schedule: next }));
                   }}
                   className="sm:col-span-2 px-2.5 py-1.5 text-xs border border-[#E5E1DA] rounded"
@@ -935,7 +1377,7 @@ export function AdminInvitationsSection({
             </thead>
             <tbody className="divide-y divide-[#E5E1DA] text-sm">
               {invitations.map((inv) => {
-                const path = buildCustomerInvitationPath(inv.slug, inv.demo_code_snapshot);
+                const path = buildCustomerInvitationPath(inv.slug);
                 const fullUrl = `${canonicalDomain}${path}`;
                 const waDeliveryUrl = buildWhatsAppUrl(
                   inv.customer_contact || settings.whatsapp_number,
@@ -954,13 +1396,13 @@ export function AdminInvitationsSection({
                     </td>
                     <td className="py-3 px-4">
                       <div className="flex items-center gap-1.5">
-                        <span className="font-mono-tabular text-xs text-[#5C5852] truncate max-w-[220px]">
-                          {path}
+                        <span className="font-mono-tabular text-xs text-[#5C5852] truncate max-w-[260px]" title={fullUrl}>
+                          {fullUrl}
                         </span>
                         <button
                           type="button"
                           onClick={() => handleCopyLink(inv)}
-                          title="Copy final URL"
+                          title="Copy final short URL"
                           className="p-1 rounded hover:bg-[#F3F1ED] text-[#191816]"
                         >
                           {copiedId === inv.id ? (
@@ -1346,7 +1788,7 @@ export function AdminEnquiriesSection({
               <option value="">None linked yet</option>
               {invitations.map((inv) => (
                 <option key={inv.id} value={inv.id}>
-                  {inv.couple_or_person_names} (/{inv.slug})
+                  {inv.couple_or_person_names} ({buildCustomerInvitationPath(inv.slug)})
                 </option>
               ))}
             </select>

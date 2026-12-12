@@ -216,13 +216,16 @@ export async function submitGuestRsvp(
     guest_count: number;
     message?: string;
   }
-): Promise<RSVPResponse> {
+): Promise<{ rsvp: RSVPResponse; whatsapp_url?: string | null }> {
   try {
-    const data = await apiFetch<{ rsvp: RSVPResponse }>(
+    const data = await apiFetch<{ rsvp: RSVPResponse; whatsapp_url?: string | null }>(
       `/api/public/invitations/${encodeURIComponent(invitationId)}/rsvp`,
       { method: 'POST', body: JSON.stringify(payload) }
     );
-    return data.rsvp;
+    return {
+      rsvp: data.rsvp,
+      whatsapp_url: data.whatsapp_url || null,
+    };
   } catch (err) {
     const sb = getBrowserSupabase();
     if (!sb) throw err;
@@ -240,13 +243,16 @@ export async function submitGuestRsvp(
     });
     if (error) throw new Error(error.message);
     return {
-      id,
-      invitation_id: invitationId,
-      guest_name: payload.guest_name,
-      attendance: payload.attendance,
-      guest_count: payload.guest_count,
-      message: payload.message || '',
-      created_at,
+      rsvp: {
+        id,
+        invitation_id: invitationId,
+        guest_name: payload.guest_name,
+        attendance: payload.attendance,
+        guest_count: payload.guest_count,
+        message: payload.message || '',
+        created_at,
+      },
+      whatsapp_url: null,
     };
   }
 }

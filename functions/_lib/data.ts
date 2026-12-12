@@ -8,7 +8,7 @@ import {
   sanitizeStorageKey,
   slugify,
 } from './http';
-import { getAnonSupabase } from './supabase';
+import { getAnonSupabase, getServiceSupabase } from './supabase';
 import type {
   AdminStatsRecord,
   CategoryRecord,
@@ -306,6 +306,17 @@ export async function getPublicInvitationBySlug(
   };
 }
 
+function generateSafeInviteCode(length = 6): string {
+  const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
+  const buf = new Uint8Array(length);
+  crypto.getRandomValues(buf);
+  let out = '';
+  for (let i = 0; i < length; i++) {
+    out += chars[buf[i] % chars.length];
+  }
+  return out;
+}
+
 export async function submitPublicRsvp(
   env: Env,
   invitationIdOrSlug: string,
@@ -315,7 +326,7 @@ export async function submitPublicRsvp(
     guest_count?: unknown;
     message?: unknown;
   }
-): Promise<RSVPResponseRecord> {
+): Promise<{ rsvp: RSVPResponseRecord; whatsapp_url: string | null }> {
   const sb = getRequiredAnonClient(env);
   const target = String(invitationIdOrSlug || '').trim();
   if (!target) throw new Error('Invitation identifier is required.');
@@ -345,10 +356,13 @@ export async function submitPublicRsvp(
     throw new Error('Please select a valid RSVP response.');
   }
 
-  const countNum = Number(input.guest_count || 1);
-  const guest_count = Number.isFinite(countNum)
-    ? Math.max(1, Math.min(20, Math.round(countNum)))
-    : 1;
+  const countNum = Number(input.guest_count ?? 1);
+  const guest_count =
+    attendanceRaw === 'not_attending'
+      ? 0
+      : Number.isFinite(countNum)
+        ? Math.max(1, Math.min(20, Math.round(countNum)))
+        : 1;
   const message = String(input.message || '').slice(0, 500);
   const id = crypto.randomUUID();
   const created_at = nowIso();
@@ -366,14 +380,54 @@ export async function submitPublicRsvp(
 
   if (insertErr) throw new Error(insertErr.message);
 
+  let whatsapp_url: string | null = null;
+  const serviceSb = getServiceSupabase(env);
+  if (serviceSb) {
+    try {
+      const { data: privateInv } = await serviceSb
+        .from('customer_invitations')
+        .select('customer_contact, couple_or_person_names, event_title')
+        .eq('id', invitation.id)
+        .maybeSingle();
+
+      const digits = String(privateInv?.customer_contact || '').replace(/[^\d]/g, '');
+      if (digits.length >= 7) {
+        const attendanceLabel =
+          attendanceRaw === 'attending'
+            ? 'Joyfully Attending'
+            : attendanceRaw === 'maybe'
+              ? 'Tentative / Maybe'
+              : 'Unable to Attend';
+        const lines = [
+          `Hello! RSVP for ${privateInv?.couple_or_person_names || invitation.couple_or_person_names} (${privateInv?.event_title || invitation.event_title}):`,
+          '',
+          `Guest Name: ${guest_name}`,
+          `Response: ${attendanceLabel}`,
+        ];
+        if (attendanceRaw !== 'not_attending') {
+          lines.push(`Number of Guests: ${guest_count}`);
+        }
+        if (message.trim()) {
+          lines.push(`Message: ${message.trim()}`);
+        }
+        whatsapp_url = `https://wa.me/${digits}?text=${encodeURIComponent(lines.join('\n'))}`;
+      }
+    } catch {
+      // Do not fail RSVP persistence if private contact lookup encounters an error
+    }
+  }
+
   return {
-    id,
-    invitation_id: invitation.id,
-    guest_name,
-    attendance: attendanceRaw as RSVPResponseRecord['attendance'],
-    guest_count,
-    message,
-    created_at,
+    rsvp: {
+      id,
+      invitation_id: invitation.id,
+      guest_name,
+      attendance: attendanceRaw as RSVPResponseRecord['attendance'],
+      guest_count,
+      message,
+      created_at,
+    },
+    whatsapp_url,
   };
 }
 
@@ -669,11 +723,18 @@ export async function checkInvitationSlugAvailability(
     return { available: true, suggestions: [] };
   }
 
-  const year = new Date().getFullYear();
-  const candidates = [`${clean}-${year}`, `${clean}-celebration`, `${clean}-2`, `${clean}-invite`];
+  const lastHyphen = clean.lastIndexOf('-');
+  const base = lastHyphen > 0 ? clean.slice(0, lastHyphen) : clean;
+  const candidates: string[] = [];
+  for (let i = 0; i < 6 && candidates.length < 3; i++) {
+    const candidate = `${base}-${generateSafeInviteCode(6)}`;
+    if (!taken.has(candidate) && !candidates.includes(candidate)) {
+      candidates.push(candidate);
+    }
+  }
   return {
     available: false,
-    suggestions: candidates.filter((c) => !taken.has(c)),
+    suggestions: candidates,
   };
 }
 
@@ -685,15 +746,22 @@ export async function createCustomerInvitation(
   const customer_name = String(input.customer_name || '').trim();
   const couple_or_person_names = String(input.couple_or_person_names || '').trim();
   const event_title = String(input.event_title || couple_or_person_names).trim();
-  const slug = slugify(input.slug || couple_or_person_names);
+  let slug = slugify(input.slug || couple_or_person_names);
 
   if (!customer_name) throw new Error('Customer name is required.');
   if (!couple_or_person_names) throw new Error('Couple or honoree names are required.');
   if (!slug) throw new Error('A unique URL slug is required.');
 
-  const avail = await checkInvitationSlugAvailability(sb, slug);
-  if (!avail.available) {
+  if (!slug.includes('-')) {
+    slug = `${slug}-${generateSafeInviteCode(6)}`;
+  }
+
+  let avail = await checkInvitationSlugAvailability(sb, slug);
+  if (!avail.available && avail.suggestions.length > 0) {
     throw new Error(`URL slug "${slug}" is already taken. Try: ${avail.suggestions.join(', ')}`);
+  }
+  if (!avail.available) {
+    throw new Error(`URL slug "${slug}" is already taken.`);
   }
 
   let demoCodeSnap = String(input.demo_code_snapshot || '').trim();
@@ -744,6 +812,10 @@ export async function updateCustomerInvitation(
   const patch: Record<string, unknown> = { updated_at: nowIso() };
   if (input.slug !== undefined) {
     const clean = slugify(input.slug);
+    const lastHyphen = clean.lastIndexOf('-');
+    if (lastHyphen <= 0 || lastHyphen >= clean.length - 1) {
+      throw new Error('URL slug must be in <names>-<code> format (e.g. rahul-priya-sdf52a).');
+    }
     const avail = await checkInvitationSlugAvailability(sb, clean, id);
     if (!avail.available) {
       throw new Error(`URL slug "${clean}" is already taken. Try: ${avail.suggestions.join(', ')}`);

@@ -292,11 +292,7 @@ function AppShell() {
           element={<LiveDemoExperiencePage settings={settings} />}
         />
         <Route
-          path="/invite/:slug/:demoId"
-          element={<CustomerInvitationPage settings={settings} />}
-        />
-        <Route
-          path="/invite/:slug"
+          path="/i/:names/:code"
           element={<CustomerInvitationPage settings={settings} />}
         />
         <Route

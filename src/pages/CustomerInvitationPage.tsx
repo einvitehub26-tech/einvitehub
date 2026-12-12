@@ -13,7 +13,13 @@ import {
 } from 'lucide-react';
 import type { CustomerInvitation, WebsiteSettings } from '../types';
 import { fetchPublicInvitation, submitGuestRsvp } from '../lib/api';
-import { buildWhatsAppUrl, formatEventDate, sanitizeExternalUrl } from '../lib/utils';
+import {
+  buildCustomerInvitationPath,
+  buildWhatsAppUrl,
+  formatEventDate,
+  formatEventTime,
+  sanitizeExternalUrl,
+} from '../lib/utils';
 import { SeoHead } from '../components/SeoHead';
 
 interface CustomerInvitationPageProps {
@@ -50,7 +56,8 @@ function useCountdown(targetDateStr: string | undefined) {
 }
 
 export function CustomerInvitationPage({ settings }: CustomerInvitationPageProps) {
-  const { slug, demoId } = useParams<{ slug: string; demoId?: string }>();
+  const { names, code } = useParams<{ names: string; code: string }>();
+  const slug = names && code ? `${names}-${code}` : '';
   const [invitation, setInvitation] = useState<CustomerInvitation | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -63,6 +70,7 @@ export function CustomerInvitationPage({ settings }: CustomerInvitationPageProps
   const [rsvpMessage, setRsvpMessage] = useState('');
   const [rsvpSubmitting, setRsvpSubmitting] = useState(false);
   const [rsvpSuccess, setRsvpSuccess] = useState(false);
+  const [rsvpWhatsAppUrl, setRsvpWhatsAppUrl] = useState<string | null>(null);
   const [rsvpError, setRsvpError] = useState('');
 
   useEffect(() => {
@@ -132,7 +140,7 @@ export function CustomerInvitationPage({ settings }: CustomerInvitationPageProps
         <SeoHead
           title={`Invitation Expired — ${invitation.couple_or_person_names}`}
           description="This personalized digital invitation link has completed its 1-year hosting period."
-          canonicalPath={`/invite/${invitation.slug}/${demoId || invitation.demo_code_snapshot || 'BESPOKE'}`}
+          canonicalPath={buildCustomerInvitationPath(invitation.slug)}
           canonicalDomain={canonicalDomain}
           noindex
         />
@@ -184,13 +192,17 @@ export function CustomerInvitationPage({ settings }: CustomerInvitationPageProps
     setRsvpSubmitting(true);
     setRsvpError('');
     try {
-      await submitGuestRsvp(invitation.id, {
+      const res = await submitGuestRsvp(invitation.id, {
         guest_name: guestName,
         attendance,
-        guest_count: guestCount,
+        guest_count: attendance === 'not_attending' ? 0 : guestCount,
         message: rsvpMessage,
       });
+      setRsvpWhatsAppUrl(res.whatsapp_url || null);
       setRsvpSuccess(true);
+      if (res.whatsapp_url) {
+        window.open(res.whatsapp_url, '_blank', 'noopener,noreferrer');
+      }
     } catch (err) {
       setRsvpError((err as Error).message);
     } finally {
@@ -226,7 +238,7 @@ export function CustomerInvitationPage({ settings }: CustomerInvitationPageProps
             invitation.seo_description ||
             `You are cordially invited to celebrate ${invitation.couple_or_person_names}.`
           }
-          canonicalPath={`/invite/${invitation.slug}/${demoId || invitation.demo_code_snapshot || 'BESPOKE'}`}
+          canonicalPath={buildCustomerInvitationPath(invitation.slug)}
           canonicalDomain={canonicalDomain}
           ogImage={ogImage}
           noindex
@@ -272,7 +284,7 @@ export function CustomerInvitationPage({ settings }: CustomerInvitationPageProps
             invitation.venue_details?.venue_name ? ` at ${invitation.venue_details.venue_name}` : ''
           }.`
         }
-        canonicalPath={`/invite/${invitation.slug}/${demoId || invitation.demo_code_snapshot || 'BESPOKE'}`}
+        canonicalPath={buildCustomerInvitationPath(invitation.slug)}
         canonicalDomain={canonicalDomain}
         ogImage={ogImage}
         noindex
@@ -299,12 +311,56 @@ export function CustomerInvitationPage({ settings }: CustomerInvitationPageProps
               {invitation.event_title || invitation.event_type}
             </p>
 
-            <h1
-              className="mt-3 font-display text-4xl sm:text-6xl font-semibold text-[#191816] leading-[1.1]"
-              style={{ textWrap: 'balance' }}
-            >
-              {invitation.couple_or_person_names}
-            </h1>
+            {invitation.event_details?.partner_one_name || invitation.event_details?.partner_two_name ? (
+              <div className="mt-4 space-y-2">
+                {invitation.event_details?.partner_one_name && (
+                  <div>
+                    <h1
+                      className="font-display text-4xl sm:text-6xl font-semibold text-[#191816] leading-[1.1]"
+                      style={{ textWrap: 'balance' }}
+                    >
+                      {invitation.event_details.partner_one_name}
+                    </h1>
+                    {invitation.event_details.partner_one_parents && (
+                      <p className="mt-1 text-xs sm:text-sm text-[#5C5852]">
+                        {invitation.event_details.partner_one_parents}
+                      </p>
+                    )}
+                  </div>
+                )}
+                {invitation.event_details?.partner_one_name &&
+                  invitation.event_details?.partner_two_name && (
+                    <div
+                      className="font-display text-2xl sm:text-3xl italic"
+                      style={{ color: theme.primary }}
+                    >
+                      &amp;
+                    </div>
+                  )}
+                {invitation.event_details?.partner_two_name && (
+                  <div>
+                    <p
+                      className="font-display text-4xl sm:text-6xl font-semibold text-[#191816] leading-[1.1]"
+                      style={{ textWrap: 'balance' }}
+                    >
+                      {invitation.event_details.partner_two_name}
+                    </p>
+                    {invitation.event_details.partner_two_parents && (
+                      <p className="mt-1 text-xs sm:text-sm text-[#5C5852]">
+                        {invitation.event_details.partner_two_parents}
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <h1
+                className="mt-3 font-display text-4xl sm:text-6xl font-semibold text-[#191816] leading-[1.1]"
+                style={{ textWrap: 'balance' }}
+              >
+                {invitation.couple_or_person_names}
+              </h1>
+            )}
 
             {heroPhoto && (
               <div
@@ -347,7 +403,7 @@ export function CustomerInvitationPage({ settings }: CustomerInvitationPageProps
                     <span>Time</span>
                   </div>
                   <p className="mt-1.5 text-sm font-semibold text-[#191816]">
-                    {invitation.event_details.event_time}
+                    {formatEventTime(invitation.event_details.event_time)}
                   </p>
                 </div>
               )}
@@ -456,7 +512,7 @@ export function CustomerInvitationPage({ settings }: CustomerInvitationPageProps
                       )}
                       {item.time && (
                         <div className="text-xs font-medium mt-0.5" style={{ color: theme.primary }}>
-                          {item.time}
+                          {formatEventTime(item.time)}
                         </div>
                       )}
                     </div>
@@ -579,7 +635,7 @@ export function CustomerInvitationPage({ settings }: CustomerInvitationPageProps
               </div>
 
               {rsvpSuccess ? (
-                <div className="text-center py-6 space-y-2">
+                <div className="text-center py-6 space-y-3">
                   <CheckCircle2 className="w-10 h-10 mx-auto text-emerald-700" />
                   <h3 className="font-display text-2xl font-semibold text-[#191816]">
                     Thank You for Responding
@@ -587,6 +643,19 @@ export function CustomerInvitationPage({ settings }: CustomerInvitationPageProps
                   <p className="text-sm text-[#5C5852]">
                     Your RSVP has been recorded for {invitation.couple_or_person_names}.
                   </p>
+                  {rsvpWhatsAppUrl && (
+                    <div className="pt-2">
+                      <a
+                        href={rsvpWhatsAppUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-medium text-white rounded-lg transition-opacity hover:opacity-90"
+                        style={{ backgroundColor: theme.primary }}
+                      >
+                        Send RSVP on WhatsApp
+                      </a>
+                    </div>
+                  )}
                 </div>
               ) : (
                 <form onSubmit={handleRsvpSubmit} className="space-y-4">

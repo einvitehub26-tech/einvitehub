@@ -130,6 +130,78 @@ export function formatEventDate(dateStr: string | undefined | null): string {
   });
 }
 
+export function formatEventTime(timeStr: string | undefined | null): string {
+  if (!timeStr) return '';
+  const trimmed = timeStr.trim();
+  const match = /^(\d{1,2}):(\d{2})$/.exec(trimmed);
+  if (!match) return trimmed;
+  let hour = Number(match[1]);
+  const minute = match[2];
+  if (Number.isNaN(hour) || hour < 0 || hour > 23) return trimmed;
+  const period = hour >= 12 ? 'PM' : 'AM';
+  hour = hour % 12 || 12;
+  return `${hour}:${minute} ${period}`;
+}
+
+export function toTimeInputValue(timeStr: string | undefined | null): string {
+  if (!timeStr) return '';
+  const trimmed = timeStr.trim();
+  const match24 = /^(\d{1,2}):(\d{2})$/.exec(trimmed);
+  if (match24) {
+    const h = Number(match24[1]);
+    const m = Number(match24[2]);
+    if (h >= 0 && h <= 23 && m >= 0 && m <= 59) {
+      return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+    }
+  }
+  const match12 = /(\d{1,2}):(\d{2})\s*(AM|PM)/i.exec(trimmed);
+  if (match12) {
+    let h = Number(match12[1]);
+    const m = Number(match12[2]);
+    const period = match12[3].toUpperCase();
+    if (period === 'PM' && h < 12) h += 12;
+    if (period === 'AM' && h === 12) h = 0;
+    if (h >= 0 && h <= 23 && m >= 0 && m <= 59) {
+      return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+    }
+  }
+  return '';
+}
+
+const INVITE_CODE_ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
+
+export function generateInvitationCode(length = 6): string {
+  const chars = INVITE_CODE_ALPHABET;
+  let out = '';
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    const buf = new Uint8Array(length);
+    crypto.getRandomValues(buf);
+    for (let i = 0; i < length; i++) {
+      out += chars[buf[i] % chars.length];
+    }
+    return out;
+  }
+  for (let i = 0; i < length; i++) {
+    out += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return out;
+}
+
+export function splitInvitationSlug(slug: string): { names: string; code: string } {
+  const clean = String(slug || '').trim().toLowerCase();
+  const lastHyphen = clean.lastIndexOf('-');
+  if (lastHyphen > 0 && lastHyphen < clean.length - 1) {
+    return {
+      names: clean.slice(0, lastHyphen),
+      code: clean.slice(lastHyphen + 1),
+    };
+  }
+  return {
+    names: clean || 'invitation',
+    code: 'invite',
+  };
+}
+
 export function getPublicSiteOrigin(settings?: Partial<WebsiteSettings>): string {
   if (typeof window !== 'undefined' && window.location.origin) {
     return window.location.origin;
@@ -137,10 +209,9 @@ export function getPublicSiteOrigin(settings?: Partial<WebsiteSettings>): string
   return settings?.seo_defaults?.canonical_domain?.replace(/\/+$/, '') || 'https://einvitehub.com';
 }
 
-export function buildCustomerInvitationPath(slug: string, demoCode?: string): string {
-  const cleanSlug = encodeURIComponent(slug);
-  const cleanDemo = demoCode ? encodeURIComponent(demoCode) : 'BESPOKE';
-  return `/invite/${cleanSlug}/${cleanDemo}`;
+export function buildCustomerInvitationPath(slug: string): string {
+  const { names, code } = splitInvitationSlug(slug);
+  return `/i/${encodeURIComponent(names)}/${encodeURIComponent(code)}`;
 }
 
 export function syncFavicon(logoUrl: string | undefined | null): void {

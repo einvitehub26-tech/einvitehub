@@ -496,7 +496,10 @@ const CONFIG = {
     <div class="reply__thanks" id="rsvp-regrets" hidden>
       <h3>You will be missed, <span id="rsvp-regrets-name">friend</span></h3>
       <p>If your plans ever change, your seat will always be here for you. 💛</p>
-      <div class="share-row"><button class="share-btn" type="button" id="rsvp-regrets-again">Change my answer</button></div>
+      <div class="share-row">
+        <a class="share-btn" id="share-wa-regrets" href="#" target="_blank" rel="noopener" hidden>Send via WhatsApp</a>
+        <button class="share-btn" type="button" id="rsvp-regrets-again">Change my answer</button>
+      </div>
     </div>
   </div>
   <p class="rsvp__note">This is a sample invitation, so replies are not collected. On your own invitation every RSVP arrives straight in your inbox.</p>
@@ -542,6 +545,7 @@ window.__customerReady = (async () => {
   const slug = q.get("invite");
   if (!slug) return;
   const apiBase = (q.get("api") || "").replace(/\/$/, "");
+  window.__apiBase = apiBase;
   try {
     const r = await fetch(apiBase + "/api/public/invitations/" + encodeURIComponent(slug));
     if (!r.ok) return;
@@ -550,10 +554,10 @@ window.__customerReady = (async () => {
     window.__invitation = inv;
     const ed = inv.event_details || {}, vd = inv.venue_details || {}, cd = inv.customization_data || {};
     const names = String(inv.couple_or_person_names || "").split(/\s*(?:&|\band\b)\s*/i).filter(Boolean);
-    if (names[0]) CONFIG.bride = names[0];
-    if (names[1]) CONFIG.groom = names[1];
-    CONFIG.brideParents = (ed.family_details || "").replace(/Family \/ Additional Celebration Details/i, "").trim();
-    CONFIG.groomParents = ed.host_names ? "Hosted by " + ed.host_names : "";
+    CONFIG.bride = ed.partner_one_name || names[0] || CONFIG.bride;
+    CONFIG.groom = ed.partner_two_name || names[1] || CONFIG.groom;
+    CONFIG.brideParents = (ed.partner_one_parents || ed.family_details || "").replace(/Family \/ Additional Celebration Details/i, "").trim();
+    CONFIG.groomParents = ed.partner_two_parents || (ed.host_names ? "Hosted by " + ed.host_names : "");
     if (ed.event_date) {
       let hh = 18, mm = 30;
       const m = String(ed.event_time || "").match(/(\d{1,2}):(\d{2})\s*(AM|PM)?/i);
@@ -570,18 +574,19 @@ window.__customerReady = (async () => {
     CONFIG.rsvpBy = cd.rsvp_note || "Kindly reply soon";
     const artFor = t => /mehendi/i.test(t) ? "assets/event-mehendi.webp" : /haldi/i.test(t) ? "assets/event-haldi.webp" : /sangeet/i.test(t) ? "assets/event-sangeet.webp" : /reception|walima/i.test(t) ? "assets/event-reception.webp" : "assets/event-shaadi.webp";
     const fmtDate = v => { const d = new Date(v + "T12:00:00+05:30"); return isNaN(d) ? v : d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" }); };
+    const fmtTime = v => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(v || "").trim()); if (!m) return v || ""; let h = +m[1]; const p = h >= 12 ? "PM" : "AM"; h = h % 12 || 12; return h + ":" + m[2] + " " + p; };
     if (Array.isArray(ed.schedule) && ed.schedule.length) {
       CONFIG.events = ed.schedule.map(ev => ({
         name: ev.title || "Celebration", art: artFor(ev.title || ""),
         date: ev.date ? fmtDate(ev.date) : CONFIG.weddingDateText,
-        time: ev.time || ed.event_time || "", venue: ev.venue || venueShort || CONFIG.venueShort,
+        time: fmtTime(ev.time || ed.event_time || ""), venue: ev.venue || venueShort || CONFIG.venueShort,
         note: ev.description || ""
       }));
     } else {
       CONFIG.events = [{
         name: inv.event_title || "Wedding", art: "assets/event-shaadi.webp",
         date: ed.event_date ? fmtDate(ed.event_date) : CONFIG.weddingDateText,
-        time: ed.event_time || "", venue: venueShort || CONFIG.venueShort,
+        time: fmtTime(ed.event_time || ""), venue: venueShort || CONFIG.venueShort,
         note: ed.dress_code ? "Dress code: " + ed.dress_code : ""
       }];
     }
@@ -779,7 +784,7 @@ $("#rsvp-form").addEventListener("submit", async e => {
     try {
       const phone = $("#rsvp-phone").value.trim();
       const msg = $("#rsvp-message").value.trim();
-      await fetch("/api/public/invitations/" + window.__invitation.id + "/rsvp", {
+      const resp = await fetch((window.__apiBase || "") + "/api/public/invitations/" + window.__invitation.id + "/rsvp", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           guest_name: $("#rsvp-name").value.trim(),
@@ -788,6 +793,16 @@ $("#rsvp-form").addEventListener("submit", async e => {
           message: [msg, phone ? "Phone: " + phone : ""].filter(Boolean).join(" | ")
         })
       });
+      if (resp.ok) {
+        const resData = await resp.json();
+        if (resData && resData.whatsapp_url) {
+          $("#share-wa").href = resData.whatsapp_url;
+          $("#share-wa").textContent = "Send RSVP via WhatsApp";
+          const regWa = $("#share-wa-regrets");
+          if (regWa) { regWa.href = resData.whatsapp_url; regWa.hidden = false; }
+          window.open(resData.whatsapp_url, "_blank", "noopener");
+        }
+      }
     } catch (err) { /* still show thanks; family also reachable on WhatsApp */ }
     btn.disabled = false; btn.textContent = "Send RSVP";
   }

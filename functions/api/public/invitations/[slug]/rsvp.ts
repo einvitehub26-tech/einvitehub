@@ -11,8 +11,8 @@ export const onRequestPost: PagesFunction<Env, 'slug'> = async (context) => {
       guest_count?: unknown;
       message?: unknown;
     }>(context.request);
-    const rsvp = await submitPublicRsvp(context.env, invitationIdOrSlug, body);
-    return jsonResponse({ rsvp }, 201);
+    const result = await submitPublicRsvp(context.env, invitationIdOrSlug, body);
+    return jsonResponse(result, 201);
   } catch (err) {
     return errorResponse((err as Error).message, 400);
   }

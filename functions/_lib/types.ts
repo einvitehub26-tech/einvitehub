@@ -90,6 +90,10 @@ export interface CustomerInvitationRecord {
     dress_code?: string;
     greeting_line?: string;
     invitation_message?: string;
+    partner_one_name?: string;
+    partner_two_name?: string;
+    partner_one_parents?: string;
+    partner_two_parents?: string;
     family_details?: string;
     host_names?: string;
     schedule?: Array<Record<string, unknown>>;
