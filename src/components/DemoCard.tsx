@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { ArrowUpRight, MessageCircle } from 'lucide-react';
 import type { DemoTemplate } from '../types';
-import { formatPrice, sanitizeExternalUrl } from '../lib/utils';
+import { formatPrice, getDiscountPercent, sanitizeExternalUrl } from '../lib/utils';
 import { EDITORIAL_EASE } from './MotionPrimitives';
 
 interface DemoCardProps {
@@ -15,6 +15,8 @@ export function DemoCard({ demo, onPersonalize }: DemoCardProps) {
   const [imgFailed, setImgFailed] = useState(false);
   const safeCover = sanitizeExternalUrl(demo.cover_image);
   const showPrice = Boolean(demo.show_price && demo.price !== null && demo.price !== undefined);
+  const discountPct = showPrice ? getDiscountPercent(demo.price, demo.original_price) : 0;
+  const isPremium = Boolean(demo.is_featured);
 
   return (
     <motion.article
@@ -47,17 +49,25 @@ export function DemoCard({ demo, onPersonalize }: DemoCardProps) {
       </Link>
 
       <div className="p-6 flex flex-col flex-1">
-        {/* Clean unboxed editorial metadata */}
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] tracking-[0.08em] uppercase text-[#6B625B] mb-1.5">
-          <span className="font-medium text-[#9E7B47]">{demo.category_name || 'Invitation'}</span>
-          <span aria-hidden="true">·</span>
-          <span className="font-mono-tabular">{demo.demo_code}</span>
-          {demo.is_featured && (
-            <>
-              <span aria-hidden="true">·</span>
-              <span className="text-[#5C1E2E] font-medium">Featured</span>
-            </>
-          )}
+        {/* Clean editorial metadata & template tier tag */}
+        <div className="flex items-center justify-between gap-2 mb-2">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] tracking-[0.08em] uppercase text-[#6B625B] min-w-0">
+            <span className="font-medium text-[#9E7B47] truncate">
+              {demo.category_name || 'Invitation'}
+            </span>
+            <span aria-hidden="true">·</span>
+            <span className="font-mono-tabular shrink-0">{demo.demo_code}</span>
+          </div>
+
+          <span
+            className={`shrink-0 inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold uppercase tracking-[0.1em] ${
+              isPremium
+                ? 'bg-[#5C1E2E] text-[#FAF6F0]'
+                : 'bg-[#F5EFE6] text-[#5E544C] border border-[#E2D8C8]'
+            }`}
+          >
+            {isPremium ? 'Premium' : 'Standard'}
+          </span>
         </div>
 
         <h3 className="font-display text-[26px] font-semibold text-[#2A2421] leading-snug">
@@ -74,20 +84,25 @@ export function DemoCard({ demo, onPersonalize }: DemoCardProps) {
 
         <div className="mt-auto pt-5">
           {showPrice ? (
-            <div className="pt-4 mb-4 border-t border-[#EFE8DC] flex items-baseline justify-between gap-2 tabular-nums">
-              <div className="flex items-baseline gap-2">
-                <span className="font-display text-2xl font-semibold text-[#2A2421]">
+            <div className="pt-4 mb-4 border-t border-[#EFE8DC] flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-baseline gap-2 tabular-nums">
+                <span className="font-sans text-[22px] font-bold tracking-[-0.025em] text-[#1F1A17] leading-none">
                   {formatPrice(demo.price, demo.currency)}
                 </span>
                 {demo.original_price !== null &&
                   demo.original_price !== undefined &&
                   Number(demo.original_price) > Number(demo.price) && (
-                    <span className="text-xs text-[#8E837A] line-through">
+                    <span className="font-sans text-xs font-medium text-[#8E837A] line-through">
                       {formatPrice(demo.original_price, demo.currency)}
                     </span>
                   )}
+                {discountPct > 0 && (
+                  <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10.5px] font-semibold tracking-[0.04em] bg-[#FBF2F3] text-[#5C1E2E] border border-[#E8CFD4]">
+                    {discountPct}% OFF
+                  </span>
+                )}
               </div>
-              <span className="text-[11px] text-[#8E837A]">1-year hosting included</span>
+              <span className="text-[11px] font-medium text-[#7A7067]">1-year hosting</span>
             </div>
           ) : (
             <div className="pt-3.5 mb-4 border-t border-[#EFE8DC] text-[11px] text-[#6B625B]">

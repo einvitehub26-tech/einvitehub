@@ -475,7 +475,7 @@ export function AdminDemosSection({
                 checked={form.is_featured}
                 onChange={(e) => setForm((f) => ({ ...f, is_featured: e.target.checked }))}
               />
-              <span className="text-sm font-medium text-[#191816]">Mark as Featured</span>
+              <span className="text-sm font-medium text-[#191816]">Featured (Premium Tag)</span>
             </label>
             <label className="flex items-center gap-2.5 px-4 py-2.5 border border-[#E5E1DA] rounded-lg cursor-pointer self-end">
               <input

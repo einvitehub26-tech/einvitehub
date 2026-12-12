@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { CalendarClock, Check, Copy, Mail, MessageCircle, X } from 'lucide-react';
 import type { DemoTemplate, WebsiteSettings } from '../types';
@@ -6,6 +6,7 @@ import {
   buildDemoWhatsAppMessage,
   buildWhatsAppUrl,
   formatPrice,
+  getDiscountPercent,
   sanitizeExternalUrl,
 } from '../lib/utils';
 
@@ -20,6 +21,12 @@ export function PersonalizeModal({ demo, onClose, settings }: PersonalizeModalPr
   const [eventDate, setEventDate] = useState('');
   const [notes, setNotes] = useState('');
   const [copied, setCopied] = useState(false);
+  const [validationError, setValidationError] = useState('');
+  const [submittedAttempt, setSubmittedAttempt] = useState(false);
+
+  const namesRef = useRef<HTMLInputElement>(null);
+  const dateRef = useRef<HTMLInputElement>(null);
+  const notesRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     if (!demo) return;
@@ -27,6 +34,8 @@ export function PersonalizeModal({ demo, onClose, settings }: PersonalizeModalPr
     setEventDate('');
     setNotes('');
     setCopied(false);
+    setValidationError('');
+    setSubmittedAttempt(false);
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
@@ -46,14 +55,58 @@ export function PersonalizeModal({ demo, onClose, settings }: PersonalizeModalPr
   const waUrl = demo ? buildWhatsAppUrl(settings.whatsapp_number, message) : null;
   const safeCover = demo ? sanitizeExternalUrl(demo.cover_image) : '';
   const showPrice = Boolean(demo && demo.show_price && demo.price !== null && demo.price !== undefined);
+  const discountPct = showPrice && demo ? getDiscountPercent(demo.price, demo.original_price) : 0;
+  const isPremium = Boolean(demo?.is_featured);
+
+  const now = new Date();
+  const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
+    now.getDate()
+  ).padStart(2, '0')}`;
+
+  const namesValid = Boolean(celebrantNames.trim());
+  const dateValid = Boolean(eventDate.trim());
+  const notesValid = Boolean(notes.trim());
+  const isFormValid = namesValid && dateValid && notesValid;
+
+  const ensureValidFields = (): boolean => {
+    setSubmittedAttempt(true);
+    if (!namesValid) {
+      setValidationError('Please enter the names for the invitation.');
+      namesRef.current?.focus();
+      return false;
+    }
+    if (!dateValid) {
+      setValidationError('Please choose a celebration date from the calendar.');
+      dateRef.current?.focus();
+      return false;
+    }
+    if (!notesValid) {
+      setValidationError('Please add customization notes before continuing.');
+      notesRef.current?.focus();
+      return false;
+    }
+    setValidationError('');
+    return true;
+  };
 
   const handleCopy = async () => {
+    if (!ensureValidFields()) return;
     try {
       await navigator.clipboard.writeText(message);
       setCopied(true);
       setTimeout(() => setCopied(false), 2200);
     } catch {
       // Ignore clipboard failure
+    }
+  };
+
+  const handleLinkGuard = (e: React.MouseEvent<HTMLAnchorElement>, closeAfter = false) => {
+    if (!ensureValidFields()) {
+      e.preventDefault();
+      return;
+    }
+    if (closeAfter) {
+      onClose();
     }
   };
 
@@ -93,10 +146,19 @@ export function PersonalizeModal({ demo, onClose, settings }: PersonalizeModalPr
                   />
                 )}
                 <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-x-2 text-[11px] uppercase tracking-[0.12em] text-[#9E7B47]">
+                  <div className="flex flex-wrap items-center gap-1.5 text-[11px] uppercase tracking-[0.1em] text-[#9E7B47]">
                     <span>{demo.category_name || 'Invitation Design'}</span>
                     <span aria-hidden="true">·</span>
                     <span className="font-mono-tabular text-[#6B625B]">{demo.demo_code}</span>
+                    <span
+                      className={`inline-flex items-center px-1.5 py-0.5 rounded text-[9.5px] font-semibold uppercase tracking-[0.08em] ${
+                        isPremium
+                          ? 'bg-[#5C1E2E] text-[#FAF6F0]'
+                          : 'bg-[#F5EFE6] text-[#5E544C] border border-[#E2D8C8]'
+                      }`}
+                    >
+                      {isPremium ? 'Premium' : 'Standard'}
+                    </span>
                   </div>
                   <h2
                     id="personalize-modal-title"
@@ -105,9 +167,23 @@ export function PersonalizeModal({ demo, onClose, settings }: PersonalizeModalPr
                     Personalize {demo.name}
                   </h2>
                   {showPrice && (
-                    <p className="text-xs font-medium text-[#5C1E2E] mt-0.5 tabular-nums">
-                      {formatPrice(demo.price, demo.currency)}
-                    </p>
+                    <div className="mt-1 flex flex-wrap items-baseline gap-2 tabular-nums">
+                      <span className="font-sans text-base font-bold tracking-tight text-[#1F1A17]">
+                        {formatPrice(demo.price, demo.currency)}
+                      </span>
+                      {demo.original_price !== null &&
+                        demo.original_price !== undefined &&
+                        Number(demo.original_price) > Number(demo.price) && (
+                          <span className="font-sans text-xs text-[#8E837A] line-through">
+                            {formatPrice(demo.original_price, demo.currency)}
+                          </span>
+                        )}
+                      {discountPct > 0 && (
+                        <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-[#FBF2F3] text-[#5C1E2E] border border-[#E8CFD4]">
+                          {discountPct}% OFF
+                        </span>
+                      )}
+                    </div>
                   )}
                 </div>
               </div>
@@ -137,100 +213,167 @@ export function PersonalizeModal({ demo, onClose, settings }: PersonalizeModalPr
               </div>
             </div>
 
-            {/* Optional Personalization Details */}
-            <div className="mt-5 space-y-3.5">
+            {/* Required Personalization Details */}
+            <form
+              noValidate
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!ensureValidFields()) return;
+              }}
+              className="mt-5 space-y-3.5"
+            >
               <p className="text-xs font-medium text-[#6B625B]">
-                Add your celebration details below to personalize your enquiry (optional):
+                Please complete all required celebration details (<span className="text-[#5C1E2E]">*</span>) to share your personalization request:
               </p>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-[#4A413B] mb-1">
-                    Names for Invitation
+                  <label
+                    htmlFor="personalize-names"
+                    className="block text-xs font-medium text-[#4A413B] mb-1"
+                  >
+                    Names for Invitation <span className="text-[#5C1E2E]">*</span>
                   </label>
                   <input
+                    ref={namesRef}
+                    id="personalize-names"
                     type="text"
+                    required
                     value={celebrantNames}
-                    onChange={(e) => setCelebrantNames(e.target.value)}
+                    onChange={(e) => {
+                      setCelebrantNames(e.target.value);
+                      if (validationError) setValidationError('');
+                    }}
                     placeholder="e.g. Ananya & Rohan"
-                    className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#DCD3C6] rounded-md text-[#2A2421] placeholder:text-[#9D9287] focus:outline-none focus:border-[#5C1E2E]"
+                    className={`w-full px-3.5 py-2.5 text-sm bg-white border rounded-md text-[#2A2421] placeholder:text-[#9D9287] focus:outline-none focus:border-[#5C1E2E] ${
+                      submittedAttempt && !namesValid ? 'border-red-400' : 'border-[#DCD3C6]'
+                    }`}
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-[#4A413B] mb-1">
-                    Celebration Date
+                  <label
+                    htmlFor="personalize-date"
+                    className="block text-xs font-medium text-[#4A413B] mb-1"
+                  >
+                    Celebration Date <span className="text-[#5C1E2E]">*</span>
                   </label>
                   <input
-                    type="text"
+                    ref={dateRef}
+                    id="personalize-date"
+                    type="date"
+                    required
+                    min={todayIso}
                     value={eventDate}
-                    onChange={(e) => setEventDate(e.target.value)}
-                    placeholder="e.g. 24 Nov 2026"
-                    className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#DCD3C6] rounded-md text-[#2A2421] placeholder:text-[#9D9287] focus:outline-none focus:border-[#5C1E2E]"
+                    onChange={(e) => {
+                      setEventDate(e.target.value);
+                      if (validationError) setValidationError('');
+                    }}
+                    className={`w-full px-3.5 py-2.5 text-sm bg-white border rounded-md text-[#2A2421] focus:outline-none focus:border-[#5C1E2E] tabular-nums ${
+                      submittedAttempt && !dateValid ? 'border-red-400' : 'border-[#DCD3C6]'
+                    }`}
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-[#4A413B] mb-1">
-                  Customization Notes (Ceremonies, Photos, or Language)
+                <label
+                  htmlFor="personalize-notes"
+                  className="block text-xs font-medium text-[#4A413B] mb-1"
+                >
+                  Customization Notes (Ceremonies, Photos, or Language){' '}
+                  <span className="text-[#5C1E2E]">*</span>
                 </label>
                 <textarea
+                  ref={notesRef}
+                  id="personalize-notes"
                   rows={2}
+                  required
                   value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Share any ceremony schedule, music, or wording preferences..."
-                  className="w-full px-3.5 py-2 text-sm bg-white border border-[#DCD3C6] rounded-md text-[#2A2421] placeholder:text-[#9D9287] focus:outline-none focus:border-[#5C1E2E]"
+                  onChange={(e) => {
+                    setNotes(e.target.value);
+                    if (validationError) setValidationError('');
+                  }}
+                  placeholder="Share ceremony schedule, venue city, music, or wording preferences..."
+                  className={`w-full px-3.5 py-2 text-sm bg-white border rounded-md text-[#2A2421] placeholder:text-[#9D9287] focus:outline-none focus:border-[#5C1E2E] ${
+                    submittedAttempt && !notesValid ? 'border-red-400' : 'border-[#DCD3C6]'
+                  }`}
                 />
               </div>
-            </div>
 
-            {/* Actions */}
-            <div className="mt-6 pt-4 border-t border-[#EFE8DC] flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handleCopy}
-                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 text-xs font-medium border border-[#DCD3C6] text-[#2A2421] bg-white hover:border-[#5C1E2E] rounded-md transition-colors whitespace-nowrap"
+              {validationError && (
+                <p
+                  role="alert"
+                  className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-md px-3 py-2"
                 >
-                  {copied ? <Check className="w-3.5 h-3.5 text-emerald-700" /> : <Copy className="w-3.5 h-3.5" />}
-                  <span>{copied ? 'Details Copied' : 'Copy Details'}</span>
-                </button>
+                  {validationError}
+                </p>
+              )}
 
-                {!waUrl && settings.business_email && (
-                  <a
-                    href={`mailto:${settings.business_email}?subject=${encodeURIComponent(
-                      `Personalize ${demo.name} (${demo.demo_code})`
-                    )}&body=${encodeURIComponent(message)}`}
-                    className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 text-xs font-medium border border-[#DCD3C6] text-[#2A2421] bg-white hover:border-[#5C1E2E] rounded-md transition-colors whitespace-nowrap"
+              {/* Actions */}
+              <div className="mt-6 pt-4 border-t border-[#EFE8DC] flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleCopy}
+                    className={`inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 text-xs font-medium border rounded-md transition-colors whitespace-nowrap ${
+                      isFormValid
+                        ? 'border-[#DCD3C6] text-[#2A2421] bg-white hover:border-[#5C1E2E]'
+                        : 'border-[#E7DEC9] text-[#8E837A] bg-[#FAF6F0]'
+                    }`}
                   >
-                    <Mail className="w-3.5 h-3.5" />
-                    <span>Email Studio</span>
+                    {copied ? <Check className="w-3.5 h-3.5 text-emerald-700" /> : <Copy className="w-3.5 h-3.5" />}
+                    <span>{copied ? 'Details Copied' : 'Copy Details'}</span>
+                  </button>
+
+                  {!waUrl && settings.business_email && (
+                    <a
+                      href={`mailto:${settings.business_email}?subject=${encodeURIComponent(
+                        `Personalize ${demo.name} (${demo.demo_code})`
+                      )}&body=${encodeURIComponent(message)}`}
+                      onClick={(e) => handleLinkGuard(e, false)}
+                      className={`inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 text-xs font-medium border rounded-md transition-colors whitespace-nowrap ${
+                        isFormValid
+                          ? 'border-[#DCD3C6] text-[#2A2421] bg-white hover:border-[#5C1E2E]'
+                          : 'border-[#E7DEC9] text-[#8E837A] bg-[#FAF6F0]'
+                      }`}
+                    >
+                      <Mail className="w-3.5 h-3.5" />
+                      <span>Email Studio</span>
+                    </a>
+                  )}
+                </div>
+
+                {waUrl ? (
+                  <a
+                    href={waUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={(e) => handleLinkGuard(e, true)}
+                    className={`inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-medium text-white rounded-md transition-colors whitespace-nowrap shadow-sm ${
+                      isFormValid
+                        ? 'bg-[#5C1E2E] hover:bg-[#471522]'
+                        : 'bg-[#5C1E2E]/75 hover:bg-[#5C1E2E]'
+                    }`}
+                  >
+                    <MessageCircle className="w-4 h-4" />
+                    <span>Personalize on WhatsApp</span>
                   </a>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleCopy}
+                    className={`inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-medium text-white rounded-md transition-colors whitespace-nowrap shadow-sm ${
+                      isFormValid
+                        ? 'bg-[#5C1E2E] hover:bg-[#471522]'
+                        : 'bg-[#5C1E2E]/75 hover:bg-[#5C1E2E]'
+                    }`}
+                  >
+                    {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+                    <span>{copied ? 'Ready to Share!' : 'Copy Personalized Request'}</span>
+                  </button>
                 )}
               </div>
-
-              {waUrl ? (
-                <a
-                  href={waUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={onClose}
-                  className="inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-medium text-white bg-[#5C1E2E] hover:bg-[#471522] rounded-md transition-colors whitespace-nowrap shadow-sm"
-                >
-                  <MessageCircle className="w-4 h-4" />
-                  <span>Personalize on WhatsApp</span>
-                </a>
-              ) : (
-                <button
-                  type="button"
-                  onClick={handleCopy}
-                  className="inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-medium text-white bg-[#5C1E2E] hover:bg-[#471522] rounded-md transition-colors whitespace-nowrap shadow-sm"
-                >
-                  {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-                  <span>{copied ? 'Ready to Share!' : 'Copy Personalized Request'}</span>
-                </button>
-              )}
-            </div>
+            </form>
           </motion.div>
         </motion.div>
       )}

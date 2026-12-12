@@ -15,6 +15,7 @@ import type { DemoTemplate, WebsiteSettings } from '../types';
 import { fetchPublicDemoBySlug } from '../lib/api';
 import {
   formatPrice,
+  getDiscountPercent,
   sanitizeExternalUrl,
 } from '../lib/utils';
 import { SeoHead } from '../components/SeoHead';
@@ -206,12 +207,15 @@ export function DemoPreviewPage({ settings, onPersonalizeDemo }: DemoPreviewPage
                 </span>
                 <span aria-hidden="true">·</span>
                 <span className="font-mono-tabular">Demo ID: {demo.demo_code}</span>
-                {demo.is_featured && (
-                  <>
-                    <span aria-hidden="true">·</span>
-                    <span className="font-medium text-[#5C1E2E]">Featured Design</span>
-                  </>
-                )}
+                <span
+                  className={`inline-flex items-center px-2 py-0.5 rounded text-[10.5px] font-semibold uppercase tracking-[0.1em] ${
+                    demo.is_featured
+                      ? 'bg-[#5C1E2E] text-[#FAF6F0]'
+                      : 'bg-[#F5EFE6] text-[#5E544C] border border-[#E2D8C8]'
+                  }`}
+                >
+                  {demo.is_featured ? 'Premium' : 'Standard'}
+                </span>
               </div>
 
               <h1 className="mt-2.5 font-display text-[34px] sm:text-5xl font-semibold text-[#2A2421] leading-tight">
@@ -219,17 +223,22 @@ export function DemoPreviewPage({ settings, onPersonalizeDemo }: DemoPreviewPage
               </h1>
 
               {showPrice && (
-                <div className="mt-3 sm:mt-4 flex items-baseline gap-3 tabular-nums">
-                  <span className="font-display text-3xl font-semibold text-[#2A2421]">
+                <div className="mt-3.5 sm:mt-4 flex flex-wrap items-baseline gap-3 tabular-nums">
+                  <span className="font-sans text-3xl sm:text-[34px] font-bold tracking-[-0.025em] text-[#1F1A17] leading-none">
                     {formatPrice(demo.price, demo.currency)}
                   </span>
                   {demo.original_price !== null &&
                     demo.original_price !== undefined &&
                     Number(demo.original_price) > Number(demo.price) && (
-                      <span className="text-base text-[#8E837A] line-through">
+                      <span className="font-sans text-base font-medium text-[#8E837A] line-through">
                         {formatPrice(demo.original_price, demo.currency)}
                       </span>
                     )}
+                  {getDiscountPercent(demo.price, demo.original_price) > 0 && (
+                    <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold tracking-[0.04em] bg-[#FBF2F3] text-[#5C1E2E] border border-[#E8CFD4]">
+                      {getDiscountPercent(demo.price, demo.original_price)}% OFF
+                    </span>
+                  )}
                 </div>
               )}
 

@@ -276,7 +276,7 @@ export function HomePage({
                     <span>Handcrafted by our studio</span>
                   </span>
                   <span aria-hidden="true" className="text-[#C8BCB0]">·</span>
-                  <span>Ready in 3–5 days</span>
+                  <span>Ready in 24 hours</span>
                   <span aria-hidden="true" className="text-[#C8BCB0]">·</span>
                   <span className="font-medium text-[#4A413B]">Hosted &amp; available for 1 year</span>
                 </div>

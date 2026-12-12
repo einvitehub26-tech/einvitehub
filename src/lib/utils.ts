@@ -57,7 +57,7 @@ export function buildDemoWhatsAppMessage(
     lines.push(`Names for Invitation: ${customization.celebrantNames.trim()}`);
   }
   if (customization?.eventDate?.trim()) {
-    lines.push(`Celebration Date: ${customization.eventDate.trim()}`);
+    lines.push(`Celebration Date: ${formatEventDate(customization.eventDate.trim())}`);
   }
   if (customization?.notes?.trim()) {
     lines.push(`Customization Notes: ${customization.notes.trim()}`);
@@ -95,9 +95,32 @@ export function formatPrice(amount: number | null | undefined, currency = 'USD')
   }
 }
 
+export function getDiscountPercent(
+  price: number | null | undefined,
+  originalPrice: number | null | undefined
+): number {
+  if (
+    price === null ||
+    price === undefined ||
+    originalPrice === null ||
+    originalPrice === undefined
+  ) {
+    return 0;
+  }
+  const p = Number(price);
+  const orig = Number(originalPrice);
+  if (!Number.isFinite(p) || !Number.isFinite(orig) || orig <= 0 || p < 0 || orig <= p) {
+    return 0;
+  }
+  return Math.round(((orig - p) / orig) * 100);
+}
+
 export function formatEventDate(dateStr: string | undefined | null): string {
   if (!dateStr) return '';
-  const parsed = new Date(dateStr);
+  const isoMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr.trim());
+  const parsed = isoMatch
+    ? new Date(Number(isoMatch[1]), Number(isoMatch[2]) - 1, Number(isoMatch[3]))
+    : new Date(dateStr);
   if (Number.isNaN(parsed.getTime())) return dateStr;
   return parsed.toLocaleDateString('en-US', {
     weekday: 'long',
