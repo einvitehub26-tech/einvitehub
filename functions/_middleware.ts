@@ -67,16 +67,20 @@ export const onRequest: PagesFunction<Env> = async (context) => {
       }
     }
 
-    if (reqPath === '/admnrfq' || reqPath.startsWith('/admnrfq/')) {
+    const cleanPath = reqPath === '/' ? '/' : reqPath.replace(/\/+$/, '');
+    const isMainSpaHtml = /<div\s+id=["']root["']\s*><\/div>/i.test(html);
+    let passthroughStandaloneHtml = false;
+
+    if (cleanPath === '/admnrfq' || cleanPath.startsWith('/admnrfq/')) {
       title = 'Admin Console | E-Invite Hub';
       description = 'Authorized administrator console for E-Invite Hub.';
       robots = 'noindex, nofollow';
-    } else if (reqPath === '/designs') {
+    } else if (cleanPath === '/designs') {
       title = 'Explore Invitation Designs | E-Invite Hub';
       description =
         'Explore handcrafted digital invitation demos for weddings, Nikah, engagements, birthdays, anniversaries, and special celebrations.';
-    } else if (reqPath.startsWith('/category/') && isSupabasePublicConfigured(context.env)) {
-      const slug = decodeURIComponent(reqPath.replace(/^\/category\//, '').split('/')[0] || '');
+    } else if (cleanPath.startsWith('/category/') && isSupabasePublicConfigured(context.env)) {
+      const slug = decodeURIComponent(cleanPath.replace(/^\/category\//, '').split('/')[0] || '');
       if (slug) {
         try {
           const cats = await listPublicCategories(context.env);
@@ -90,8 +94,8 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           // Keep default metadata
         }
       }
-    } else if (reqPath.startsWith('/demo/') && isSupabasePublicConfigured(context.env)) {
-      const slug = decodeURIComponent(reqPath.replace(/^\/demo\//, '').split('/')[0] || '');
+    } else if (cleanPath.startsWith('/demo/') && isSupabasePublicConfigured(context.env)) {
+      const slug = decodeURIComponent(cleanPath.replace(/^\/demo\//, '').split('/')[0] || '');
       if (slug) {
         try {
           const demo = await getPublicDemoBySlugOrCode(context.env, slug);
@@ -104,9 +108,9 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           // Keep default metadata
         }
       }
-    } else if (reqPath.startsWith('/live-demo/')) {
+    } else if (cleanPath.startsWith('/live-demo/')) {
       robots = 'noindex, nofollow';
-      const slug = decodeURIComponent(reqPath.replace(/^\/live-demo\//, '').split('/')[0] || '');
+      const slug = decodeURIComponent(cleanPath.replace(/^\/live-demo\//, '').split('/')[0] || '');
       if (slug && isSupabasePublicConfigured(context.env)) {
         try {
           const demo = await getPublicDemoBySlugOrCode(context.env, slug);
@@ -119,8 +123,71 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           // Keep default metadata
         }
       }
-    } else if (reqPath.startsWith('/i/')) {
-      const iParts = reqPath.replace(/^\/i\//, '').split('/').filter(Boolean);
+    } else if (cleanPath === '/palace-story') {
+      title = 'Palace Story — Royal Wedding Invitation | E-Invite Hub';
+      description =
+        'Royal palace wedding invitation with cinematic opening film, multi-event schedule, gallery, countdown and RSVP.';
+      ogImage = '/palace-story/assets/hero-palace.webp';
+      robots = 'index, follow';
+
+      const inviteSlug = (url.searchParams.get('invite') || '').trim();
+      if (inviteSlug) {
+        robots = 'noindex, nofollow';
+        if (isSupabasePublicConfigured(context.env)) {
+          try {
+            const inv = await getPublicInvitationBySlug(context.env, inviteSlug);
+            if (inv) {
+              title =
+                inv.seo_title ||
+                `${inv.couple_or_person_names} — ${inv.event_title} | E-Invite Hub`;
+              description =
+                inv.seo_description ||
+                `You are warmly invited to celebrate ${inv.couple_or_person_names}${
+                  inv.venue_details?.venue_name ? ` at ${inv.venue_details.venue_name}` : ''
+                }.`;
+              if (inv.customization_data?.hero_photo) {
+                ogImage = inv.customization_data.hero_photo;
+              } else if (inv.gallery_images?.[0]) {
+                ogImage = inv.gallery_images[0];
+              }
+            }
+          } catch {
+            // Keep Palace Story demo metadata if lookup fails
+          }
+        }
+      }
+    } else if (cleanPath === '/noor-mahal') {
+      title = 'Noor Mahal — Nikah Invitation | E-Invite Hub';
+      robots = 'index, follow';
+
+      const inviteSlug = (url.searchParams.get('invite') || '').trim();
+      if (inviteSlug) {
+        robots = 'noindex, nofollow';
+        if (isSupabasePublicConfigured(context.env)) {
+          try {
+            const inv = await getPublicInvitationBySlug(context.env, inviteSlug);
+            if (inv) {
+              title =
+                inv.seo_title ||
+                `${inv.couple_or_person_names} — ${inv.event_title} | E-Invite Hub`;
+              description =
+                inv.seo_description ||
+                `You are warmly invited to celebrate ${inv.couple_or_person_names}${
+                  inv.venue_details?.venue_name ? ` at ${inv.venue_details.venue_name}` : ''
+                }.`;
+              if (inv.customization_data?.hero_photo) {
+                ogImage = inv.customization_data.hero_photo;
+              } else if (inv.gallery_images?.[0]) {
+                ogImage = inv.gallery_images[0];
+              }
+            }
+          } catch {
+            // Keep Noor Mahal demo metadata if lookup fails
+          }
+        }
+      }
+    } else if (cleanPath.startsWith('/i/')) {
+      const iParts = cleanPath.replace(/^\/i\//, '').split('/').filter(Boolean);
       if (iParts.length === 2) {
         robots = 'noindex, nofollow';
         const namesPart = decodeURIComponent(iParts[0]);
@@ -153,10 +220,23 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         description = 'The requested page could not be found on E-Invite Hub.';
         robots = 'noindex, nofollow';
       }
-    } else if (reqPath !== '/') {
+    } else if (!isMainSpaHtml) {
+      passthroughStandaloneHtml = true;
+    } else if (cleanPath !== '/') {
       title = 'Page Not Found | E-Invite Hub';
       description = 'The requested page could not be found on E-Invite Hub.';
       robots = 'noindex, nofollow';
+    }
+
+    if (passthroughStandaloneHtml) {
+      const headers = new Headers(response.headers);
+      headers.delete('content-length');
+      headers.set('content-type', 'text/html; charset=utf-8');
+      return new Response(html, {
+        status: response.status,
+        statusText: response.statusText,
+        headers,
+      });
     }
 
     const normalizedPath = reqPath === '/' ? '/' : reqPath.replace(/\/+$/, '');
