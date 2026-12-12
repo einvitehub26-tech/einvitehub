@@ -5,9 +5,11 @@ import {
   Edit3,
   ExternalLink,
   MessageCircle,
+  Music,
   Plus,
   RefreshCw,
   Trash2,
+  Upload,
   Users,
   X,
 } from 'lucide-react';
@@ -146,6 +148,9 @@ export function AdminInvitationsSection({
   const [rsvpModalInv, setRsvpModalInv] = useState<CustomerInvitation | null>(null);
   const [rsvps, setRsvps] = useState<RSVPResponse[]>([]);
   const [showEventPicker, setShowEventPicker] = useState(false);
+  const [musicUploading, setMusicUploading] = useState(false);
+  const [musicError, setMusicError] = useState('');
+  const musicFileRef = useRef<HTMLInputElement | null>(null);
   const slugRetryCountRef = useRef(0);
   const [slugCheck, setSlugCheck] = useState<{
     checking: boolean;
@@ -185,6 +190,7 @@ export function AdminInvitationsSection({
     google_maps_url: '',
     directions_note: '',
     hero_photo: '',
+    music_url: '',
     gallery_images: [] as string[],
     theme_accent: 'gold',
     rsvp_enabled: true,
@@ -240,6 +246,7 @@ export function AdminInvitationsSection({
       google_maps_url: '',
       directions_note: '',
       hero_photo: '',
+      music_url: '',
       gallery_images: [],
       theme_accent: 'gold',
       rsvp_enabled: true,
@@ -299,6 +306,7 @@ export function AdminInvitationsSection({
       google_maps_url: inv.venue_details?.google_maps_url || '',
       directions_note: inv.venue_details?.directions_note || '',
       hero_photo: inv.customization_data?.hero_photo || '',
+      music_url: inv.customization_data?.music_url || '',
       gallery_images: inv.gallery_images || [],
       theme_accent: inv.customization_data?.theme_accent || 'gold',
       rsvp_enabled: inv.customization_data?.rsvp_enabled !== false,
@@ -407,6 +415,7 @@ export function AdminInvitationsSection({
         gallery_images: form.gallery_images,
         customization_data: {
           hero_photo: form.hero_photo,
+          music_url: form.music_url.trim(),
           theme_accent: form.theme_accent,
           rsvp_enabled: form.rsvp_enabled,
           rsvp_note: form.rsvp_note,
@@ -516,6 +525,24 @@ export function AdminInvitationsSection({
       setForm((f) => ({ ...f, gallery_images: [...f.gallery_images, asset.url] }));
     } catch (err) {
       notify((err as Error).message, 'error');
+    }
+  };
+
+  const handleMusicUpload = async (file: File) => {
+    setMusicUploading(true);
+    setMusicError('');
+    try {
+      const asset = await adminApi.uploadAudioFile(file);
+      onMediaUploaded(asset);
+      setForm((f) => ({ ...f, music_url: asset.url }));
+      notify('Background music MP3 uploaded.');
+    } catch (err) {
+      const msg = (err as Error).message;
+      setMusicError(msg);
+      notify(msg, 'error');
+    } finally {
+      setMusicUploading(false);
+      if (musicFileRef.current) musicFileRef.current.value = '';
     }
   };
 
@@ -1220,6 +1247,73 @@ export function AdminInvitationsSection({
                 }}
               />
             </label>
+          </div>
+
+          {/* Background Music (MP3) */}
+          <div className="space-y-2 pt-2 border-t border-[#E5E1DA]">
+            <label className="block text-xs font-medium text-[#5C5852]">
+              Background Music (MP3)
+            </label>
+            <div className="flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center">
+              <div className="relative flex-1">
+                <input
+                  type="text"
+                  value={form.music_url}
+                  onChange={(e) => {
+                    setMusicError('');
+                    setForm((f) => ({ ...f, music_url: e.target.value }));
+                  }}
+                  placeholder="Upload an MP3 or paste music URL..."
+                  className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#E5E1DA] rounded-lg focus:outline-none focus:border-[#8C6D32]"
+                />
+              </div>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <input
+                  ref={musicFileRef}
+                  type="file"
+                  accept=".mp3"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) handleMusicUpload(file);
+                  }}
+                />
+                <button
+                  type="button"
+                  disabled={musicUploading}
+                  onClick={() => musicFileRef.current?.click()}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium bg-[#191816] text-white rounded-lg hover:bg-[#2F2D29] disabled:opacity-60"
+                >
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>
+                    {musicUploading ? 'Uploading MP3...' : form.music_url ? 'Replace MP3' : 'Upload MP3'}
+                  </span>
+                </button>
+                {form.music_url && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMusicError('');
+                      setForm((f) => ({ ...f, music_url: '' }));
+                    }}
+                    className="inline-flex items-center gap-1 px-3 py-2 text-xs font-medium text-red-700 border border-red-200 hover:bg-red-50 rounded-lg"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Remove</span>
+                  </button>
+                )}
+              </div>
+            </div>
+            {form.music_url && (
+              <div className="flex items-center gap-2.5 pt-1">
+                <Music className="w-4 h-4 text-[#8C6D32] shrink-0" />
+                <audio controls preload="none" src={form.music_url} className="h-8 w-full max-w-sm" />
+              </div>
+            )}
+            <p className="text-[11px] text-[#5C5852]">
+              Optional .mp3 audio file (max 10 MB) uploaded to einvite-media, or leave blank for no custom music.
+            </p>
+            {musicError && <p className="text-xs text-red-700">{musicError}</p>}
           </div>
 
           {/* Theme, RSVP & External Hosted Override */}

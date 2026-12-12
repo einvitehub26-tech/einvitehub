@@ -521,7 +521,7 @@ export function AdminPage({
                         { label: 'Featured Demos', value: stats?.featured_demos ?? 0 },
                         { label: 'Active Categories', value: stats?.active_categories ?? 0 },
                         { label: 'Published Invitations', value: stats?.published_invitations ?? 0 },
-                        { label: 'Total Invitations', value: stats?.total_invitations ?? 0 },
+                        { label: 'Total Sales (Invitations)', value: stats?.total_invitations ?? 0 },
                         { label: 'Pending Enquiries', value: stats?.pending_enquiries ?? 0 },
                       ].map((kpi) => (
                         <div
@@ -541,7 +541,7 @@ export function AdminPage({
                       <div className="bg-white border border-[#E5E1DA] rounded-xl p-5 space-y-3">
                         <div className="flex items-center justify-between">
                           <h2 className="font-sans text-sm font-semibold text-[#191816]">
-                            Recently Added Demos
+                            Template Sales
                           </h2>
                           <button
                             type="button"
@@ -555,14 +555,30 @@ export function AdminPage({
                           <p className="text-xs text-[#5C5852] py-4">No demos uploaded yet.</p>
                         ) : (
                           <div className="divide-y divide-[#E5E1DA]">
-                            {demos.slice(0, 5).map((d) => (
-                              <div key={d.id} className="py-2.5 flex justify-between gap-2 text-xs">
-                                <span className="font-medium text-[#191816] truncate">{d.name}</span>
-                                <span className="font-mono-tabular text-[#5C5852] shrink-0">
-                                  {d.demo_code}
-                                </span>
-                              </div>
-                            ))}
+                            {demos
+                              .slice()
+                              .sort(
+                                (a, b) =>
+                                  (b.sales_count ?? 0) - (a.sales_count ?? 0) ||
+                                  a.display_order - b.display_order
+                              )
+                              .slice(0, 5)
+                              .map((d) => {
+                                const sc = d.sales_count ?? 0;
+                                return (
+                                  <div key={d.id} className="py-2.5 flex justify-between gap-2 text-xs">
+                                    <span className="font-medium text-[#191816] truncate">
+                                      {d.name}{' '}
+                                      <span className="font-mono-tabular text-[#5C5852]">
+                                        ({d.demo_code})
+                                      </span>
+                                    </span>
+                                    <span className="font-mono-tabular text-[#5C5852] shrink-0">
+                                      {sc} {sc === 1 ? 'sale' : 'sales'}
+                                    </span>
+                                  </div>
+                                );
+                              })}
                           </div>
                         )}
                       </div>

@@ -541,6 +541,15 @@ export function AdminDemosSection({
     );
   }
 
+  const maxSales = demos.reduce((max, d) => Math.max(max, d.sales_count ?? 0), 0);
+  const totalTemplateSales = demos.reduce((sum, d) => sum + (d.sales_count ?? 0), 0);
+  const sortedDemos = [...demos].sort(
+    (a, b) =>
+      (b.sales_count ?? 0) - (a.sales_count ?? 0) ||
+      a.display_order - b.display_order ||
+      a.name.localeCompare(b.name)
+  );
+
   return (
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -548,6 +557,11 @@ export function AdminDemosSection({
           <h2 className="font-display text-3xl font-semibold text-[#191816]">Demo Management</h2>
           <p className="text-sm text-[#5C5852]">
             Upload cover artwork, demo IDs, pricing, and preview URLs for your invitation showcase.
+            {demos.length > 0 && (
+              <span className="ml-2 font-medium text-[#191816] tabular-nums">
+                ({totalTemplateSales} {totalTemplateSales === 1 ? 'total sale' : 'total sales'})
+              </span>
+            )}
           </p>
         </div>
         <button
@@ -560,7 +574,7 @@ export function AdminDemosSection({
         </button>
       </div>
 
-      {demos.length === 0 ? (
+      {sortedDemos.length === 0 ? (
         <div className="bg-white border border-[#E5E1DA] rounded-xl p-12 text-center">
           <p className="font-display text-2xl font-semibold text-[#191816]">No Demos Uploaded Yet</p>
           <p className="mt-2 text-sm text-[#5C5852] max-w-md mx-auto">
@@ -577,12 +591,13 @@ export function AdminDemosSection({
         </div>
       ) : (
         <div className="bg-white border border-[#E5E1DA] rounded-xl overflow-x-auto">
-          <table className="w-full text-left border-collapse min-w-[780px]">
+          <table className="w-full text-left border-collapse min-w-[900px]">
             <thead>
               <tr className="border-b border-[#E5E1DA] text-xs font-semibold text-[#5C5852] bg-[#FAF9F7]">
                 <th className="py-3 px-4">Design</th>
                 <th className="py-3 px-4">Demo ID</th>
                 <th className="py-3 px-4">Category</th>
+                <th className="py-3 px-4">Sales &amp; RSVPs</th>
                 <th className="py-3 px-4 text-right">Price</th>
                 <th className="py-3 px-4">Status</th>
                 <th className="py-3 px-4 text-right">Order</th>
@@ -590,45 +605,75 @@ export function AdminDemosSection({
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E5E1DA] text-sm">
-              {demos.map((d) => (
-                <tr key={d.id} className="hover:bg-[#FAF9F7]/60">
-                  <td className="py-3 px-4">
-                    <div className="flex items-center gap-3">
-                      <div className="w-12 h-9 rounded bg-[#F3F1ED] border border-[#E5E1DA] overflow-hidden shrink-0">
-                        {d.cover_image && (
-                          <img
-                            src={d.cover_image}
-                            alt={d.name}
-                            referrerPolicy="no-referrer"
-                            className="w-full h-full object-cover"
-                          />
+              {sortedDemos.map((d) => {
+                const salesCount = d.sales_count ?? 0;
+                const publishedCount = d.published_invitations_count ?? 0;
+                const rsvpCount = d.rsvp_count ?? 0;
+                const isBestSeller = maxSales > 0 && salesCount === maxSales;
+                return (
+                  <tr
+                    key={d.id}
+                    className={
+                      isBestSeller
+                        ? 'bg-[#FAF6EE]/60 hover:bg-[#FAF6EE]'
+                        : 'hover:bg-[#FAF9F7]/60'
+                    }
+                  >
+                    <td className="py-3 px-4">
+                      <div className="flex items-center gap-3">
+                        <div className="w-12 h-9 rounded bg-[#F3F1ED] border border-[#E5E1DA] overflow-hidden shrink-0">
+                          {d.cover_image && (
+                            <img
+                              src={d.cover_image}
+                              alt={d.name}
+                              referrerPolicy="no-referrer"
+                              className="w-full h-full object-cover"
+                            />
+                          )}
+                        </div>
+                        <div>
+                          <div className="font-medium text-[#191816] flex flex-wrap items-center gap-1.5">
+                            <span>
+                              {d.name} ({d.demo_code}) — {salesCount}{' '}
+                              {salesCount === 1 ? 'sale' : 'sales'}
+                            </span>
+                            {isBestSeller && (
+                              <span className="px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider bg-[#FAF6EE] text-[#8C6D32] border border-[#E5D8BC] rounded">
+                                Best Seller
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-xs text-[#5C5852]">/{d.slug}</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="py-3 px-4 font-mono-tabular text-xs">{d.demo_code}</td>
+                    <td className="py-3 px-4 text-[#5C5852]">{d.category_name}</td>
+                    <td className="py-3 px-4">
+                      <div className="font-medium text-[#191816] tabular-nums">
+                        {salesCount} {salesCount === 1 ? 'sale' : 'sales'}
+                      </div>
+                      <div className="text-xs text-[#5C5852] tabular-nums">
+                        {publishedCount} published · {rsvpCount} {rsvpCount === 1 ? 'RSVP' : 'RSVPs'}
+                      </div>
+                    </td>
+                    <td className="py-3 px-4 text-right tabular-nums">
+                      {d.show_price && d.price !== null ? formatPrice(d.price, d.currency) : 'Hidden'}
+                    </td>
+                    <td className="py-3 px-4">
+                      <div className="flex items-center gap-2 text-xs">
+                        <span className={d.is_published ? 'text-emerald-700 font-medium' : 'text-amber-700'}>
+                          {d.is_published ? 'Published' : 'Draft'}
+                        </span>
+                        {d.is_featured && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span className="text-[#8C6D32] font-medium">Featured</span>
+                          </>
                         )}
                       </div>
-                      <div>
-                        <div className="font-medium text-[#191816]">{d.name}</div>
-                        <div className="text-xs text-[#5C5852]">/{d.slug}</div>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="py-3 px-4 font-mono-tabular text-xs">{d.demo_code}</td>
-                  <td className="py-3 px-4 text-[#5C5852]">{d.category_name}</td>
-                  <td className="py-3 px-4 text-right tabular-nums">
-                    {d.show_price && d.price !== null ? formatPrice(d.price, d.currency) : 'Hidden'}
-                  </td>
-                  <td className="py-3 px-4">
-                    <div className="flex items-center gap-2 text-xs">
-                      <span className={d.is_published ? 'text-emerald-700 font-medium' : 'text-amber-700'}>
-                        {d.is_published ? 'Published' : 'Draft'}
-                      </span>
-                      {d.is_featured && (
-                        <>
-                          <span aria-hidden="true">·</span>
-                          <span className="text-[#8C6D32] font-medium">Featured</span>
-                        </>
-                      )}
-                    </div>
-                  </td>
-                  <td className="py-3 px-4 text-right tabular-nums">{d.display_order}</td>
+                    </td>
+                    <td className="py-3 px-4 text-right tabular-nums">{d.display_order}</td>
                   <td className="py-3 px-4">
                     <div className="flex items-center justify-end gap-1">
                       <button
@@ -676,10 +721,11 @@ export function AdminDemosSection({
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

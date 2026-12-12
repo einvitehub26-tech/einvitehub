@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Copy, Edit3, Plus, Trash2, Upload, X } from 'lucide-react';
+import { Copy, Edit3, Music, Plus, Trash2, Upload, X } from 'lucide-react';
 import { adminApi } from '../../lib/api';
 import type {
   CustomSocialLink,
@@ -420,13 +420,21 @@ export function AdminMediaLibrarySection({
               key={asset.id}
               className="bg-white border border-[#E5E1DA] rounded-xl overflow-hidden flex flex-col"
             >
-              <div className="aspect-[4/3] bg-[#F3F1ED]">
-                <img
-                  src={asset.url}
-                  alt={asset.name}
-                  referrerPolicy="no-referrer"
-                  className="w-full h-full object-cover"
-                />
+              <div className="aspect-[4/3] bg-[#F3F1ED] flex items-center justify-center">
+                {asset.mime_type.startsWith('audio/') ||
+                asset.name.toLowerCase().endsWith('.mp3') ? (
+                  <div className="w-full h-full flex flex-col items-center justify-center gap-2 p-3">
+                    <Music className="w-7 h-7 text-[#8C6D32]" />
+                    <audio controls preload="none" src={asset.url} className="w-full h-8" />
+                  </div>
+                ) : (
+                  <img
+                    src={asset.url}
+                    alt={asset.name}
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-cover"
+                  />
+                )}
               </div>
               <div className="p-3 flex items-center justify-between gap-2 text-xs">
                 <span className="truncate text-[#5C5852]" title={asset.name}>

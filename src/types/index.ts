@@ -37,6 +37,9 @@ export interface DemoTemplate {
   seo_description: string;
   created_at: string;
   updated_at: string;
+  sales_count?: number;
+  published_invitations_count?: number;
+  rsvp_count?: number;
 }
 
 export interface ScheduleEventItem {
@@ -74,6 +77,7 @@ export interface InvitationVenueDetails {
 
 export interface InvitationCustomizationData {
   hero_photo?: string;
+  music_url?: string;
   theme_accent?: string;
   rsvp_enabled: boolean;
   rsvp_deadline?: string;

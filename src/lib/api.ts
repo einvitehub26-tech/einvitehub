@@ -468,6 +468,29 @@ export const adminApi = {
     );
     return res.asset;
   },
+  uploadAudioFile: async (file: File): Promise<MediaAsset> => {
+    const isMp3Name = file.name.toLowerCase().endsWith('.mp3');
+    const isMp3Mime = !file.type || ['audio/mpeg', 'audio/mp3'].includes(file.type.toLowerCase());
+    if (!isMp3Name || !isMp3Mime) {
+      throw new Error('Please upload a valid .mp3 audio file.');
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      throw new Error('MP3 file must be 10 MB or smaller.');
+    }
+    const res = await apiFetch<{ asset: MediaAsset }>(
+      '/api/admin/media/upload',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'audio/mpeg',
+          'X-File-Name': encodeURIComponent(file.name),
+        },
+        body: file,
+      },
+      true
+    );
+    return res.asset;
+  },
   deleteMedia: (id: string) =>
     apiFetch<{ ok: boolean }>(`/api/admin/media/${encodeURIComponent(id)}`, { method: 'DELETE' }, true),
 };

@@ -42,6 +42,10 @@ export function AdminImageField({
     }
   };
 
+  const imageAssets = mediaAssets.filter(
+    (asset) => !asset.mime_type.startsWith('audio/') && !asset.name.toLowerCase().endsWith('.mp3')
+  );
+
   return (
     <div className="space-y-2">
       <label className="block text-xs font-medium text-[#5C5852]">{label}</label>
@@ -87,7 +91,7 @@ export function AdminImageField({
               <span>{uploading ? 'Uploading...' : value ? 'Replace Image' : 'Upload Image'}</span>
             </button>
 
-            {mediaAssets.length > 0 && (
+            {imageAssets.length > 0 && (
               <button
                 type="button"
                 onClick={() => setShowLibrary((v) => !v)}
@@ -115,9 +119,9 @@ export function AdminImageField({
         </div>
       </div>
 
-      {showLibrary && mediaAssets.length > 0 && (
+      {showLibrary && imageAssets.length > 0 && (
         <div className="grid grid-cols-4 sm:grid-cols-6 gap-2 p-2.5 bg-[#FAF9F7] border border-[#E5E1DA] rounded-lg max-h-44 overflow-y-auto">
-          {mediaAssets.map((asset) => (
+          {imageAssets.map((asset) => (
             <button
               key={asset.id}
               type="button"

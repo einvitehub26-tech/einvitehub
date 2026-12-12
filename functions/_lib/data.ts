@@ -557,16 +557,44 @@ export async function deleteCategory(sb: SupabaseClient, id: string): Promise<vo
 }
 
 export async function listAdminDemos(sb: SupabaseClient): Promise<DemoTemplateRecord[]> {
-  const [demoRes, catRes] = await Promise.all([
+  const [demoRes, catRes, invRes, rsvpRes] = await Promise.all([
     sb.from('demo_templates').select('*').order('display_order', { ascending: true }),
     sb.from('categories').select('id, name, slug'),
+    sb.from('customer_invitations').select('id, demo_id, status').limit(10000),
+    sb.from('rsvp_responses').select('id, invitation_id').limit(50000),
   ]);
   if (demoRes.error) throw new Error(demoRes.error.message);
   if (catRes.error) throw new Error(catRes.error.message);
+  if (invRes.error) throw new Error(invRes.error.message);
+  if (rsvpRes.error) throw new Error(rsvpRes.error.message);
 
   const catMap = new Map(
     ((catRes.data || []) as Array<{ id: string; name: string; slug: string }>).map((c) => [c.id, c])
   );
+
+  const salesCountMap = new Map<string, number>();
+  const publishedInvCountMap = new Map<string, number>();
+  const invToDemoMap = new Map<string, string>();
+  for (const inv of (invRes.data || []) as Array<{
+    id: string;
+    demo_id: string | null;
+    status: string;
+  }>) {
+    if (!inv.demo_id) continue;
+    salesCountMap.set(inv.demo_id, (salesCountMap.get(inv.demo_id) || 0) + 1);
+    if (inv.status === 'published') {
+      publishedInvCountMap.set(inv.demo_id, (publishedInvCountMap.get(inv.demo_id) || 0) + 1);
+    }
+    invToDemoMap.set(inv.id, inv.demo_id);
+  }
+
+  const rsvpCountMap = new Map<string, number>();
+  for (const rsvp of (rsvpRes.data || []) as Array<{ id: string; invitation_id: string | null }>) {
+    const demoId = rsvp.invitation_id ? invToDemoMap.get(rsvp.invitation_id) : undefined;
+    if (demoId) {
+      rsvpCountMap.set(demoId, (rsvpCountMap.get(demoId) || 0) + 1);
+    }
+  }
 
   return ((demoRes.data || []) as DemoTemplateRecord[]).map((d) => {
     const cat = catMap.get(d.category_id);
@@ -578,6 +606,9 @@ export async function listAdminDemos(sb: SupabaseClient): Promise<DemoTemplateRe
         : [],
       category_name: cat?.name || 'Other Celebrations',
       category_slug: cat?.slug || 'other-celebrations',
+      sales_count: salesCountMap.get(d.id) || 0,
+      published_invitations_count: publishedInvCountMap.get(d.id) || 0,
+      rsvp_count: rsvpCountMap.get(d.id) || 0,
     };
   });
 }
@@ -1072,11 +1103,16 @@ export async function deleteFaq(sb: SupabaseClient, id: string): Promise<void> {
   if (error) throw new Error(error.message);
 }
 
-const ALLOWED_IMAGE_MIMES: Record<string, string> = {
-  'image/jpeg': 'jpg',
-  'image/png': 'png',
-  'image/webp': 'webp',
-  'image/avif': 'avif',
+const ALLOWED_MEDIA_MIMES: Record<
+  string,
+  { ext: string; maxBytes: number; contentType: string; isAudio?: boolean }
+> = {
+  'image/jpeg': { ext: 'jpg', maxBytes: 5 * 1024 * 1024, contentType: 'image/jpeg' },
+  'image/png': { ext: 'png', maxBytes: 5 * 1024 * 1024, contentType: 'image/png' },
+  'image/webp': { ext: 'webp', maxBytes: 5 * 1024 * 1024, contentType: 'image/webp' },
+  'image/avif': { ext: 'avif', maxBytes: 5 * 1024 * 1024, contentType: 'image/avif' },
+  'audio/mpeg': { ext: 'mp3', maxBytes: 10 * 1024 * 1024, contentType: 'audio/mpeg', isAudio: true },
+  'audio/mp3': { ext: 'mp3', maxBytes: 10 * 1024 * 1024, contentType: 'audio/mpeg', isAudio: true },
 };
 
 export async function listMediaAssets(sb: SupabaseClient): Promise<MediaAssetRecord[]> {
@@ -1089,12 +1125,13 @@ export async function listMediaAssets(sb: SupabaseClient): Promise<MediaAssetRec
     .filter((f) => f.name && !f.name.startsWith('.'))
     .map((f) => {
       const { data: pub } = sb.storage.from('einvite-media').getPublicUrl(f.name);
+      const fallbackMime = f.name.toLowerCase().endsWith('.mp3') ? 'audio/mpeg' : 'image/jpeg';
       return {
         id: f.name,
         name: f.name,
         url: pub.publicUrl,
         size: Number((f.metadata as { size?: number } | null)?.size || 0),
-        mime_type: String((f.metadata as { mimetype?: string } | null)?.mimetype || 'image/jpeg'),
+        mime_type: String((f.metadata as { mimetype?: string } | null)?.mimetype || fallbackMime),
         created_at: f.created_at || nowIso(),
       };
     });
@@ -1106,25 +1143,34 @@ export async function uploadMediaAsset(
     filename?: string;
     mimeType?: string;
     dataBase64?: string;
+    rawBytes?: Uint8Array;
   }
 ): Promise<MediaAssetRecord> {
-  const mimeType = String(input.mimeType || '').trim();
-  const ext = ALLOWED_IMAGE_MIMES[mimeType];
-  if (!ext) {
-    throw new Error('Unsupported file format. Please upload JPG, PNG, WebP, or AVIF images.');
+  const rawFilename = String(input.filename || 'asset').trim();
+  let mimeType = String(input.mimeType || '').trim().toLowerCase();
+  if ((!mimeType || mimeType === 'application/octet-stream') && rawFilename.toLowerCase().endsWith('.mp3')) {
+    mimeType = 'audio/mpeg';
+  }
+  const spec = ALLOWED_MEDIA_MIMES[mimeType];
+  if (!spec) {
+    throw new Error('Unsupported file format. Please upload JPG, PNG, WebP, AVIF images or MP3 audio.');
   }
 
-  const bytes = base64ToUint8Array(input.dataBase64 || '');
-  if (!bytes.length) throw new Error('Empty image payload.');
-  if (bytes.length > 5 * 1024 * 1024) {
-    throw new Error('Image exceeds the 5 MB upload limit.');
+  const bytes = input.rawBytes ?? base64ToUint8Array(input.dataBase64 || '');
+  if (!bytes.length) throw new Error('Empty file payload.');
+  if (bytes.length > spec.maxBytes) {
+    throw new Error(
+      spec.isAudio
+        ? 'MP3 file exceeds the 10 MB upload limit.'
+        : 'Image exceeds the 5 MB upload limit.'
+    );
   }
 
-  const baseName = sanitizeFileStem(input.filename || 'asset');
-  const storedName = `${baseName}-${Date.now()}-${randomHex(3)}.${ext}`;
+  const baseName = sanitizeFileStem(rawFilename || 'asset');
+  const storedName = `${baseName}-${Date.now()}-${randomHex(3)}.${spec.ext}`;
 
   const { error } = await sb.storage.from('einvite-media').upload(storedName, bytes, {
-    contentType: mimeType,
+    contentType: spec.contentType,
     upsert: false,
   });
   if (error) throw new Error(error.message);
@@ -1135,7 +1181,7 @@ export async function uploadMediaAsset(
     name: storedName,
     url: pub.publicUrl,
     size: bytes.length,
-    mime_type: mimeType,
+    mime_type: spec.contentType,
     created_at: nowIso(),
   };
 }
