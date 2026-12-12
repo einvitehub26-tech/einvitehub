@@ -775,7 +775,32 @@ $$("#rsvp-choice .choice").forEach(b => b.addEventListener("click", () => {
   $$("#rsvp-choice .choice").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
   $("#rsvp-guests-field").style.display = attending === "yes" ? "" : "none";
 }));
-$("#share-wa").href = "https://wa.me/?text=" + encodeURIComponent(CONFIG.bride + " & " + CONFIG.groom + " — " + CONFIG.weddingDateText + ", " + CONFIG.venueShort + " " + location.href);
+/* WhatsApp button: in customer mode it messages the CUSTOMER's own
+   WhatsApp number directly (no contact picker) with the guest's RSVP.
+   In sample mode it stays a normal share link. If the server returns
+   a whatsapp_url in the RSVP response, that takes priority. */
+function updateWhatsAppButton(){
+  const inv = window.__invitation;
+  const num = inv ? String(inv.customer_contact || "").replace(/\D/g, "") : "";
+  const btns = [$("#share-wa"), $("#share-wa-regrets")].filter(Boolean);
+  if (inv && num) {
+    const guest = $("#rsvp-name").value.trim();
+    const guests = +$("#rsvp-guests").value || 1;
+    const msg = $("#rsvp-message").value.trim();
+    const lines = [
+      "Hello " + CONFIG.bride + " & " + CONFIG.groom + ",",
+      "RSVP from " + (guest || "a guest") + ": " + (attending === "yes" ? "Joyfully attending (" + guests + (guests > 1 ? " guests" : " guest") + ")" : "Regretfully cannot attend") + ".",
+      msg ? "Message: " + msg : "",
+      "Invitation: " + location.origin + "/i/" + inv.slug.replace(/-([a-z0-9]{4,8})$/, "/$1")
+    ].filter(Boolean);
+    const url = "https://wa.me/" + (num.length === 10 ? "91" + num : num) + "?text=" + encodeURIComponent(lines.join("\n"));
+    btns.forEach(b => { b.href = url; b.textContent = "Send RSVP on WhatsApp"; });
+    const regWa = $("#share-wa-regrets"); if (regWa) regWa.hidden = false;
+  } else {
+    btns.forEach(b => { b.href = "https://wa.me/?text=" + encodeURIComponent(CONFIG.bride + " & " + CONFIG.groom + " — " + CONFIG.weddingDateText + ", " + CONFIG.venueShort + " " + location.href); });
+  }
+}
+updateWhatsAppButton();
 $("#rsvp-form").addEventListener("submit", async e => {
   e.preventDefault();
   if (window.__invitation) {
@@ -804,6 +829,7 @@ $("#rsvp-form").addEventListener("submit", async e => {
     } catch (err) { /* still show thanks; family also reachable on WhatsApp */ }
     btn.disabled = false; btn.textContent = "Send RSVP";
   }
+  updateWhatsAppButton();
   const name = $("#rsvp-name").value.trim().split(" ")[0] || "friend";
   $("#rsvp-form").hidden = true;
   if (attending === "yes") $("#rsvp-thanks").hidden = false;
