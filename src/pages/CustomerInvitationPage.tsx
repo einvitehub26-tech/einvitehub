@@ -4,7 +4,6 @@ import {
   Calendar,
   CheckCircle2,
   Clock,
-  ExternalLink,
   Heart,
   MapPin,
   Sparkles,
@@ -244,28 +243,12 @@ export function CustomerInvitationPage({ settings }: CustomerInvitationPageProps
           noindex
           jsonLd={eventJsonLd}
         />
-        <div className="min-h-screen flex flex-col bg-[#FAF9F7]">
-          <iframe
-            src={externalPublishedUrl}
-            title={`${invitation.couple_or_person_names} Invitation`}
-            className="w-full flex-1 min-h-screen border-0"
-            referrerPolicy="no-referrer"
-          />
-          <div className="bg-[#191816] text-stone-300 text-xs py-2.5 px-4 flex items-center justify-between">
-            <span>
-              {invitation.couple_or_person_names} · Hosted by {settings.business_name} (Available for 1 year)
-            </span>
-            <a
-              href={externalPublishedUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-[#C8A96A] hover:underline"
-            >
-              <span>Open Directly</span>
-              <ExternalLink className="w-3.5 h-3.5" />
-            </a>
-          </div>
-        </div>
+        <iframe
+          src={externalPublishedUrl}
+          title={`${invitation.couple_or_person_names} Invitation`}
+          className="fixed inset-0 block w-full h-[100dvh] border-0"
+          referrerPolicy="no-referrer"
+        />
       </>
     );
   }

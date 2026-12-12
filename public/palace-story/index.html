@@ -474,7 +474,6 @@ const CONFIG = {
   <div class="reply" data-reveal>
     <form id="rsvp-form">
       <div class="field"><label for="rsvp-name">Your name</label><input id="rsvp-name" name="fullName" type="text" placeholder="Full name" required></div>
-      <div class="field"><label for="rsvp-phone">Phone number</label><input id="rsvp-phone" name="phoneNumber" type="tel" placeholder="+91 ..." required></div>
       <div class="field"><label>Will you be there?</label>
         <div class="choice-pair" id="rsvp-choice">
           <button class="choice" type="button" data-val="yes" aria-pressed="true">Joyfully yes</button>
@@ -782,7 +781,6 @@ $("#rsvp-form").addEventListener("submit", async e => {
   if (window.__invitation) {
     const btn = $("#rsvp-send"); btn.disabled = true; btn.textContent = "Sending...";
     try {
-      const phone = $("#rsvp-phone").value.trim();
       const msg = $("#rsvp-message").value.trim();
       const resp = await fetch((window.__apiBase || "") + "/api/public/invitations/" + window.__invitation.id + "/rsvp", {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -790,7 +788,7 @@ $("#rsvp-form").addEventListener("submit", async e => {
           guest_name: $("#rsvp-name").value.trim(),
           attendance: attending === "yes" ? "attending" : "not_attending",
           guest_count: attending === "yes" ? (+$("#rsvp-guests").value || 1) : 0,
-          message: [msg, phone ? "Phone: " + phone : ""].filter(Boolean).join(" | ")
+          message: msg
         })
       });
       if (resp.ok) {
