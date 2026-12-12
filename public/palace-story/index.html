@@ -589,6 +589,10 @@ window.__customerReady = (async () => {
         note: ed.dress_code ? "Dress code: " + ed.dress_code : ""
       }];
     }
+    if (cd.music_url) {
+      const audio = document.querySelector("#bg-music");
+      if (audio) audio.src = cd.music_url;
+    }
     const pics = [cd.hero_photo].concat(inv.gallery_images || []).filter(Boolean);
     const uniq = Array.from(new Set(pics));
     if (uniq.length) CONFIG.photos = uniq.map(src => ({ src, caption: "" }));
